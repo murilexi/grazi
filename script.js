@@ -129,7 +129,7 @@ function spawnHiddenRing() {
             ring.className = "hidden-ring ring-celebration";
 
             const img = document.createElement("img");
-            img.src = "lindinhos.jpeg";
+            img.src = "img/lindinhos.jpeg";
             img.alt = "comemoração";
             img.style.width = "130px";
             img.style.height = "130px";
