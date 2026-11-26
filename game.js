@@ -135,6 +135,7 @@
     let phaseTimer = 0;
     let letterOpened = false;
     let popups = [];
+    let kissHearts = [];
 
     const player = {
         x: 60,
@@ -153,7 +154,6 @@
     const grazi = {
         x: canvas.width - 95,
         y: GROUND_Y - 36,
-        freed: false,
         barsLift: 0
     };
 
@@ -185,6 +185,7 @@
         enemies = [];
         items = [];
         popups = [];
+        kissHearts = [];
 
         applyPlayerSize(false);
         player.x = 60;
@@ -195,11 +196,10 @@
         prison.x = canvas.width + 140;
         grazi.x = prison.x + 24;
         grazi.y = GROUND_Y - 36;
-        grazi.freed = false;
         grazi.barsLift = 0;
 
         state = "intro";
-        phaseTimer = 110; // ~1.8s de aviso ou toque/espaço para começar na hora
+        phaseTimer = 110;
     }
 
     function addPopup(text, x, y, color = "#fff") {
@@ -257,17 +257,25 @@
             letterOpened = true;
             letterModal.classList.add("show");
         } else {
-            // Caso não exista #letterModal no HTML, segue direto pro beijo
-            state = "kissing";
-            phaseTimer = 85;
+            startKissAnimation();
         }
+    }
+
+    function startKissAnimation() {
+        state = "kissing";
+        phaseTimer = 115; // ~1.9s de animação do beijo
+        kissHearts = [];
+        // Posiciona os dois pertinho na frente da cela aberta
+        player.x = prison.x - player.w - 4;
+        grazi.x = prison.x - 16;
+        player.y = GROUND_Y - player.h;
+        grazi.y = GROUND_Y - 36;
     }
 
     function onLetterClosed() {
         if (state !== "letter" || !letterOpened) return;
         letterOpened = false;
-        state = "kissing";
-        phaseTimer = 85; // ~1.4s da animação do beijo
+        startKissAnimation();
     }
 
     function updateIntro() {
@@ -300,7 +308,7 @@
             } else if (player.x + player.w + 22 >= grazi.x) {
                 player.x = grazi.x - player.w - 22;
                 state = "freeing";
-                phaseTimer = 45;
+                phaseTimer = 50;
                 addPopup("TIRANDO DA PRISÃO!", player.x - 10, GROUND_Y - 58, "#ffd166");
                 return;
             }
@@ -385,11 +393,10 @@
         phaseTimer--;
         grazi.barsLift = Math.min(prison.h - 10, grazi.barsLift + 2.2);
 
-        if (phaseTimer <= 15) {
-            grazi.freed = true;
-            const targetX = player.x + player.w + 8;
+        if (phaseTimer <= 20) {
+            const targetX = player.x + player.w + 6;
             if (grazi.x > targetX) {
-                grazi.x = Math.max(targetX, grazi.x - 2.5);
+                grazi.x = Math.max(targetX, grazi.x - 2.6);
             }
         }
 
@@ -400,15 +407,40 @@
 
     function updateKissing() {
         phaseTimer--;
-        if (phaseTimer % 18 === 0) {
-            addPopup("♥", (player.x + grazi.x) / 2 + 8, GROUND_Y - 56, "#ff4b6e");
+        const centerX = (player.x + player.w + grazi.x) / 2;
+
+        // Aproxima suavemente e faz um pulinho de comemoração
+        const targetPlayerX = grazi.x - player.w + 4;
+        if (player.x < targetPlayerX) {
+            player.x = Math.min(targetPlayerX, player.x + 1.4);
         }
-        for (let i = popups.length - 1; i >= 0; i--) {
-            popups[i].y -= 0.7;
-            popups[i].life--;
-            if (popups[i].life <= 0) popups.splice(i, 1);
+
+        const hop = Math.abs(Math.sin(phaseTimer * 0.16)) * 6;
+        player.y = GROUND_Y - player.h - hop;
+        grazi.y = GROUND_Y - 36 - hop;
+
+        if (phaseTimer % 10 === 0) {
+            kissHearts.push({
+                x: centerX + (Math.random() * 24 - 12),
+                y: GROUND_Y - 48,
+                vy: -1.1 - Math.random() * 0.7,
+                drift: Math.random() * 1.2 - 0.6,
+                char: Math.random() > 0.35 ? "♥" : "♡",
+                alpha: 1
+            });
         }
+
+        for (let i = kissHearts.length - 1; i >= 0; i--) {
+            const h = kissHearts[i];
+            h.y += h.vy;
+            h.x += h.drift;
+            h.alpha -= 0.015;
+            if (h.alpha <= 0) kissHearts.splice(i, 1);
+        }
+
         if (phaseTimer <= 0) {
+            player.y = GROUND_Y - player.h;
+            grazi.y = GROUND_Y - 36;
             state = "won";
         }
     }
@@ -429,7 +461,7 @@
     function draw() {
         ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-        // Chão
+        // Chão pixelado
         ctx.fillStyle = "#ff4b6e";
         ctx.fillRect(0, GROUND_Y, canvas.width, 3);
         ctx.fillStyle = "#1b1420";
@@ -476,9 +508,21 @@
 
         // Animação do beijo
         if (state === "kissing") {
-            ctx.fillStyle = "#ff4b6e";
-            ctx.font = "26px 'VT323', monospace";
-            ctx.fillText("♥", (player.x + grazi.x) / 2 + 8, GROUND_Y - 46);
+            const midX = (player.x + player.w + grazi.x) / 2;
+            ctx.fillStyle = "#ff85a1";
+            ctx.font = "18px 'VT323', monospace";
+            ctx.textAlign = "center";
+            ctx.fillText("*mwa*", midX, GROUND_Y - 56);
+            ctx.textAlign = "left";
+
+            kissHearts.forEach((h) => {
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, h.alpha);
+                ctx.fillStyle = "#ff4b6e";
+                ctx.font = "22px 'VT323', monospace";
+                ctx.fillText(h.char, h.x, h.y);
+                ctx.restore();
+            });
         }
 
         // Popups
