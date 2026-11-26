@@ -5,30 +5,30 @@
 
     const modal = document.getElementById("gameModal");
     const closeBtn = document.getElementById("closeGameBtn");
+    const letterModal = document.getElementById("letterModal");
+    const closeLetterBtn = document.getElementById("closeLetter");
 
     // =========================================================================
     // PIXEL ART (edite as matrizes aqui para melhorar sua arte depois)
-    // Cada caractere aponta para uma cor em PALETTE. "." = transparente.
     // =========================================================================
     const PIXEL = 3;
 
     const PALETTE = {
-        k: "#14141c", // contorno / preto
-        w: "#f4f4f8", // branco
-        s: "#e0ac69", // pele
-        d: "#b57c46", // sombra pele
-        h: "#1c1614", // cabelo
-        c: "#24242c", // camiseta escura
-        g: "#3a4f41", // calça verde escuro
-        r: "#ff4b6e", // rosa/vermelho destaque
-        y: "#ffd166", // amarelo / ouro
-        o: "#f77f00", // laranja (suco / kfc)
-        b: "#8d99ae", // grades / cinza
-        p: "#ff85a1"  // bochecha / coração
+        k: "#14141c",
+        w: "#f4f4f8",
+        s: "#e0ac69",
+        d: "#b57c46",
+        h: "#1c1614",
+        c: "#24242c",
+        g: "#3a4f41",
+        r: "#ff4b6e",
+        y: "#ffd166",
+        o: "#f77f00",
+        b: "#8d99ae",
+        p: "#ff85a1"
     };
 
     const SPRITES = {
-        // 9x12 pixels base -> vira 27x36 no canvas (e 39x52 com suco de maracujá)
         player: [
             "..hhhhh..",
             ".hhhhhhh.",
@@ -43,7 +43,6 @@
             "..gg..gg.",
             "..kk..kk."
         ],
-        // 9x12 pixels -> maçom de terno, cartola e detalhe dourado
         mason: [
             "..kkkkk..",
             ".kkkkkkk.",
@@ -58,7 +57,6 @@
             "..kk.kk..",
             "..ww.ww.."
         ],
-        // 8x8 pixels -> suco de maracujá (efeito cogumelo: cresce + pula mais alto)
         maracuja: [
             ".....yy.",
             "....yy..",
@@ -69,7 +67,6 @@
             ".oooooo.",
             "..kkkk.."
         ],
-        // 8x8 pixels -> pacotinho de frango do KFC
         kfc: [
             "..dddd..",
             ".dddddd.",
@@ -80,7 +77,6 @@
             "rrrrrrrr",
             ".kkkkkk."
         ],
-        // 10x12 pixels -> ela na prisão
         grazi: [
             "..hhhhhh..",
             ".hhhhhhhh.",
@@ -94,6 +90,15 @@
             "....rr....",
             "...ww.ww..",
             "...kk.kk.."
+        ],
+        letter: [
+            ".kkkkkkkk.",
+            "kwwwwwwwwk",
+            "kwkwwwwkwk",
+            "kwwkwwkwwk",
+            "kwwwkkwwwk",
+            "kwwwwwwwwk",
+            ".kkkkkkkk."
         ]
     };
 
@@ -115,19 +120,20 @@
     }
 
     // =========================================================================
-    // MECÂNICA DO JOGO
+    // ESTADOS E MECÂNICA
     // =========================================================================
     const GROUND_Y = 196;
     const GOAL_SCORE = 500;
 
     let animId = null;
-    // idle | playing | rescuing | won | gameover
+    // idle | intro | playing | freeing | letter | kissing | won | gameover
     let state = "idle";
     let score = 0;
     let frame = 0;
     let baseSpeed = 4.2;
     let kfcTimer = 0;
-    let rescueTimer = 0;
+    let phaseTimer = 0;
+    let letterOpened = false;
     let popups = [];
 
     const player = {
@@ -144,8 +150,15 @@
         grounded: true
     };
 
+    const grazi = {
+        x: canvas.width - 95,
+        y: GROUND_Y - 36,
+        freed: false,
+        barsLift: 0
+    };
+
     const prison = {
-        x: canvas.width + 120,
+        x: canvas.width - 122,
         w: 76,
         h: 84
     };
@@ -167,24 +180,41 @@
         frame = 0;
         baseSpeed = 4.2;
         kfcTimer = 0;
-        rescueTimer = 0;
+        phaseTimer = 0;
+        letterOpened = false;
         enemies = [];
         items = [];
         popups = [];
+
         applyPlayerSize(false);
         player.x = 60;
         player.y = GROUND_Y - player.h;
         player.vy = 0;
         player.grounded = true;
+
         prison.x = canvas.width + 140;
-        state = "playing";
+        grazi.x = prison.x + 24;
+        grazi.y = GROUND_Y - 36;
+        grazi.freed = false;
+        grazi.barsLift = 0;
+
+        state = "intro";
+        phaseTimer = 110; // ~1.8s de aviso ou toque/espaço para começar na hora
     }
 
     function addPopup(text, x, y, color = "#fff") {
-        popups.push({ text, x, y, color, life: 45 });
+        popups.push({ text, x, y, color, life: 50 });
+    }
+
+    function startPlayingFromIntro() {
+        state = "playing";
     }
 
     function jump() {
+        if (state === "intro") {
+            startPlayingFromIntro();
+            return;
+        }
         if (state === "gameover" || state === "won") {
             resetGame();
             return;
@@ -196,7 +226,6 @@
     }
 
     function spawnEntities() {
-        // Para de gerar novos inimigos perto do final
         if (score >= GOAL_SCORE - 40) return;
 
         if (frame % 88 === 0 && Math.random() > 0.16) {
@@ -220,7 +249,35 @@
         }
     }
 
-    function update() {
+    function openLetterStep() {
+        state = "letter";
+        letterOpened = false;
+
+        if (letterModal) {
+            letterOpened = true;
+            letterModal.classList.add("show");
+        } else {
+            // Caso não exista #letterModal no HTML, segue direto pro beijo
+            state = "kissing";
+            phaseTimer = 85;
+        }
+    }
+
+    function onLetterClosed() {
+        if (state !== "letter" || !letterOpened) return;
+        letterOpened = false;
+        state = "kissing";
+        phaseTimer = 85; // ~1.4s da animação do beijo
+    }
+
+    function updateIntro() {
+        phaseTimer--;
+        if (phaseTimer <= 0) {
+            startPlayingFromIntro();
+        }
+    }
+
+    function updatePlaying() {
         frame++;
         if (kfcTimer > 0) kfcTimer--;
 
@@ -234,18 +291,21 @@
             }
             spawnEntities();
         } else {
-            // Chegou na pontuação alvo: a prisão vem entrando na tela
-            prison.x = Math.max(canvas.width - 135, prison.x - speed);
-            if (player.x + player.w + 18 >= prison.x) {
-                player.x = prison.x - player.w - 18;
-                state = "rescuing";
-                rescueTimer = 75; // ~1.2s do beijo antes da tela final
-                addPopup("♥", prison.x - 10, GROUND_Y - 58, "#ff4b6e");
+            const targetPrisonX = canvas.width - 122;
+            prison.x = Math.max(targetPrisonX, prison.x - speed);
+            grazi.x = prison.x + 24;
+
+            if (prison.x <= targetPrisonX + 2 && player.x + player.w + 22 < grazi.x) {
+                player.x += Math.min(speed, grazi.x - 24 - (player.x + player.w));
+            } else if (player.x + player.w + 22 >= grazi.x) {
+                player.x = grazi.x - player.w - 22;
+                state = "freeing";
+                phaseTimer = 45;
+                addPopup("TIRANDO DA PRISÃO!", player.x - 10, GROUND_Y - 58, "#ffd166");
                 return;
             }
         }
 
-        // Física vertical
         player.vy += player.gravity;
         player.y += player.vy;
         if (player.y >= GROUND_Y - player.h) {
@@ -254,7 +314,6 @@
             player.grounded = true;
         }
 
-        // Maçons
         for (let i = enemies.length - 1; i >= 0; i--) {
             const e = enemies[i];
             e.x -= speed;
@@ -274,7 +333,6 @@
                     addPopup("+50", e.x, e.y - 10, "#ffd166");
                     continue;
                 } else if (player.big) {
-                    // Igual no Mario: se tá grande pelo suco, encolhe e ganha invencibilidade curta
                     enemies.splice(i, 1);
                     applyPlayerSize(false);
                     kfcTimer = 50;
@@ -289,7 +347,6 @@
             if (e.x + e.w < 0) enemies.splice(i, 1);
         }
 
-        // Itens (Suco de maracujá = cogumelo / KFC = turbo)
         for (let i = items.length - 1; i >= 0; i--) {
             const it = items[i];
             it.x -= speed;
@@ -324,9 +381,34 @@
         }
     }
 
-    function updateRescue() {
-        rescueTimer--;
-        if (rescueTimer <= 0) {
+    function updateFreeing() {
+        phaseTimer--;
+        grazi.barsLift = Math.min(prison.h - 10, grazi.barsLift + 2.2);
+
+        if (phaseTimer <= 15) {
+            grazi.freed = true;
+            const targetX = player.x + player.w + 8;
+            if (grazi.x > targetX) {
+                grazi.x = Math.max(targetX, grazi.x - 2.5);
+            }
+        }
+
+        if (phaseTimer <= 0) {
+            openLetterStep();
+        }
+    }
+
+    function updateKissing() {
+        phaseTimer--;
+        if (phaseTimer % 18 === 0) {
+            addPopup("♥", (player.x + grazi.x) / 2 + 8, GROUND_Y - 56, "#ff4b6e");
+        }
+        for (let i = popups.length - 1; i >= 0; i--) {
+            popups[i].y -= 0.7;
+            popups[i].life--;
+            if (popups[i].life <= 0) popups.splice(i, 1);
+        }
+        if (phaseTimer <= 0) {
             state = "won";
         }
     }
@@ -335,21 +417,19 @@
         const px = Math.round(prison.x);
         const py = GROUND_Y - prison.h;
 
-        // Ela dentro da cela
-        drawSprite(SPRITES.grazi, px + 22, GROUND_Y - 36, PIXEL);
-
-        // Grades da prisão
         ctx.fillStyle = PALETTE.b;
-        ctx.fillRect(px, py, prison.w, 6); // teto
+        ctx.fillRect(px, py, prison.w, 6);
+
+        const maxBarH = Math.max(0, prison.h - 6 - grazi.barsLift);
         for (let gx = px + 8; gx < px + prison.w - 4; gx += 12) {
-            ctx.fillRect(gx, py + 6, 4, prison.h - 6);
+            ctx.fillRect(gx, py + 6, 4, maxBarH);
         }
     }
 
     function draw() {
         ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-        // Chão pixelado
+        // Chão
         ctx.fillStyle = "#ff4b6e";
         ctx.fillRect(0, GROUND_Y, canvas.width, 3);
         ctx.fillStyle = "#1b1420";
@@ -369,9 +449,10 @@
             ctx.fillText("KFC ATIVO", 355, 24);
         }
 
-        // Prisão (quando perto do fim)
+        // Prisão + Grazi
         if (score >= GOAL_SCORE - 40 || prison.x < canvas.width + 100) {
             drawPrison();
+            drawSprite(SPRITES.grazi, grazi.x, grazi.y, PIXEL);
         }
 
         // Inimigos e itens
@@ -388,11 +469,16 @@
             drawSprite(SPRITES.player, player.x, player.y, player.scale);
         }
 
-        // Coração na cena do beijo
-        if (state === "rescuing") {
+        // Cartinha sendo entregue
+        if (state === "letter") {
+            drawSprite(SPRITES.letter, player.x + player.w - 2, player.y + 12, 2.5);
+        }
+
+        // Animação do beijo
+        if (state === "kissing") {
             ctx.fillStyle = "#ff4b6e";
-            ctx.font = "28px 'VT323', monospace";
-            ctx.fillText("♥", prison.x - 16, GROUND_Y - 46);
+            ctx.font = "26px 'VT323', monospace";
+            ctx.fillText("♥", (player.x + grazi.x) / 2 + 8, GROUND_Y - 46);
         }
 
         // Popups
@@ -401,6 +487,20 @@
             ctx.font = "16px 'VT323', monospace";
             ctx.fillText(p.text, p.x, p.y);
         });
+
+        // Tela inicial do jogo
+        if (state === "intro") {
+            ctx.fillStyle = "rgba(0,0,0,0.82)";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = "#ff4b6e";
+            ctx.font = "28px 'VT323', monospace";
+            ctx.textAlign = "center";
+            ctx.fillText("os maçons prenderam a princesa! corra!", canvas.width / 2, 108);
+            ctx.fillStyle = "#ffd166";
+            ctx.font = "19px 'VT323', monospace";
+            ctx.fillText("toque ou aperte espaço pra começar", canvas.width / 2, 140);
+            ctx.textAlign = "left";
+        }
 
         if (state === "gameover") {
             ctx.fillStyle = "rgba(0,0,0,0.78)";
@@ -421,20 +521,20 @@
             ctx.fillStyle = "#ffd166";
             ctx.font = "34px 'VT323', monospace";
             ctx.textAlign = "center";
-            ctx.fillText("obaaa vc venceu!!!", canvas.width / 2, 100);
-            ctx.fillStyle = "#ff85a1";
-            ctx.font = "20px 'VT323', monospace";
-            ctx.fillText("você salvou ela da prisão ♥", canvas.width / 2, 132);
+            ctx.fillText("obaaa vc ganhou!!!", canvas.width / 2, 106);
             ctx.fillStyle = "#aaa";
             ctx.font = "17px 'VT323', monospace";
-            ctx.fillText("(toque ou espaço pra jogar de novo)", canvas.width / 2, 165);
+            ctx.fillText("(toque ou espaço pra jogar de novo)", canvas.width / 2, 142);
             ctx.textAlign = "left";
         }
     }
 
     function loop() {
-        if (state === "playing") update();
-        else if (state === "rescuing") updateRescue();
+        if (state === "intro") updateIntro();
+        else if (state === "playing") updatePlaying();
+        else if (state === "freeing") updateFreeing();
+        else if (state === "kissing") updateKissing();
+
         draw();
         animId = requestAnimationFrame(loop);
     }
@@ -448,6 +548,7 @@
     function closeGame() {
         modal.style.display = "none";
         state = "idle";
+        letterOpened = false;
         if (animId) {
             cancelAnimationFrame(animId);
             animId = null;
@@ -455,6 +556,13 @@
     }
 
     window.iniciarMiniGame = openGame;
+
+    if (closeLetterBtn) {
+        closeLetterBtn.addEventListener("click", () => {
+            if (letterModal) letterModal.classList.remove("show");
+            onLetterClosed();
+        });
+    }
 
     canvas.addEventListener("pointerdown", (e) => {
         e.preventDefault();
