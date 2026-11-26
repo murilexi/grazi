@@ -315,10 +315,14 @@ document.addEventListener("DOMContentLoaded", () => {
             foundCount++;
             
             if (foundCount === 3) {
-                setTimeout(() => {
-                    modal.classList.add('show');
-                }, 600);
-            }
+    setTimeout(() => {
+        if (typeof window.iniciarMiniGame === "function") {
+            window.iniciarMiniGame();
+        } else {
+            modal.classList.add('show');
+        }
+    }, 600);
+}
         }
     }
 

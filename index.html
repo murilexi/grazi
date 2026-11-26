@@ -62,5 +62,22 @@
     <script src="https://cdn.picturemosaics.com/photo-mosaic-tool/js/mosaicEmbed.js"></script>
     <script src="script.js"></script>
     
+
+    <!-- Modal do Mini-Game -->
+<div id="gameModal" style="display:none; position:fixed; inset:0; background:rgba(5,5,8,0.95); z-index:999998; flex-direction:column; align-items:center; justify-content:center; padding:16px; font-family:'VT323', monospace; color:#ff4b6e;">
+    <div style="width:100%; max-width:560px; display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; font-size:1.3rem;">
+        <span>FASE SECRETA: O RESGATE</span>
+        <button id="closeGameBtn" type="button" style="background:none; border:1px solid #ff4b6e; color:#ff4b6e; padding:2px 10px; border-radius:6px; font-family:inherit; font-size:1.1rem; cursor:pointer;">sair</button>
+    </div>
+
+    <canvas id="gameCanvas" width="560" height="240" style="width:100%; max-width:560px; background:#0d0d14; border:1px solid #ff4b6e; border-radius:10px; touch-action:manipulation;"></canvas>
+
+    <p id="gameHint" style="margin:10px 0 0 0; font-size:1.15rem; color:#ccc; text-align:center;">
+        toque na tela (ou espaço) pra pular • chegue em 500 pts
+    </p>
+</div>
+
+<script src="script.js"></script>
+<script src="game.js"></script>
 </body>
 </html>
