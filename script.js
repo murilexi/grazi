@@ -73,156 +73,101 @@ function spawnHiddenRing() {
 
     const ring = document.createElement("div");
     ring.className = "hidden-ring";
-    ring.innerHTML = "💍";
+    ring.textContent = "💍";
 
     const randomX = Math.floor(Math.random() * 75) + 10;
     const randomY = Math.floor(Math.random() * 75) + 10;
-
     ring.style.left = `${randomX}vw`;
     ring.style.top = `${randomY}vh`;
 
-    ring.addEventListener("click", function handleClick() {
-        ring.removeEventListener("click", handleClick);
+    const abrirPergunta = (e) => {
+        e.stopPropagation();
+        ring.removeEventListener("click", abrirPergunta);
         ring.classList.add("ring-box");
-        
-        ring.innerHTML = `
-            <span>casa cmg?</span>
-            <div class="ring-options">
-                <button id="opt1">sim!</button>
-                <button id="opt2">com certeza!</button>
-            </div>
-        `;
+        ring.replaceChildren();
 
-        const respond = () => {
-            ring.innerHTML = "OBAAAAA YESSSSS 🤘🤘🤘";
+        const pergunta = document.createElement("span");
+        pergunta.textContent = "casa cmg?";
+
+        const opcoes = document.createElement("div");
+        opcoes.className = "ring-options";
+
+        const btnSim = document.createElement("button");
+        btnSim.type = "button";
+        btnSim.textContent = "sim!";
+
+        const btnNao = document.createElement("button");
+        btnNao.type = "button";
+        btnNao.textContent = "não";
+
+        const falasNao = ["tem certeza?", "errou o botão", "tenta de novo", "nem pensar", "vai no sim"];
+        let fugas = 0;
+
+        const fugir = (ev) => {
+            ev.preventDefault();
+            ev.stopPropagation();
+
+            fugas++;
+            btnNao.textContent = falasNao[fugas % falasNao.length];
+            btnNao.style.position = "fixed";
+            btnNao.style.zIndex = "1000001";
+
+            const maxX = Math.max(20, window.innerWidth - btnNao.offsetWidth - 24);
+            const maxY = Math.max(20, window.innerHeight - btnNao.offsetHeight - 24);
+
+            btnNao.style.left = `${Math.floor(Math.random() * maxX) + 12}px`;
+            btnNao.style.top = `${Math.floor(Math.random() * maxY) + 12}px`;
+        };
+
+        btnNao.addEventListener("pointerdown", fugir);
+        btnNao.addEventListener("click", fugir);
+
+        btnSim.addEventListener("click", (ev) => {
+            ev.stopPropagation();
+            btnNao.remove();
+            ring.replaceChildren();
             ring.className = "hidden-ring ring-celebration";
+
+            const img = document.createElement("img");
+            img.src = "lindinhos.jpeg";
+            img.alt = "comemoração";
+            img.style.width = "130px";
+            img.style.height = "130px";
+            img.style.objectFit = "cover";
+            img.style.borderRadius = "12px";
+            img.style.display = "block";
+            img.style.margin = "0 auto 10px auto";
+
+            const texto = document.createElement("div");
+            texto.textContent = "OMGGG ESTAMOS CASADOS ❤❤";
+
+            const dica = document.createElement("small");
+            dica.textContent = "(toque para fechar)";
+            dica.style.display = "block";
+            dica.style.opacity = "0.7";
+            dica.style.marginTop = "6px";
+
+            ring.appendChild(img);
+            ring.appendChild(texto);
+            ring.appendChild(dica);
             createHearts();
 
             setTimeout(() => {
-                ring.remove();
-                eggActive = false;
-            }, 3000);
-        };
+                ring.addEventListener("click", () => {
+                    ring.remove();
+                    eggActive = false;
+                }, { once: true });
+            }, 300);
+        });
 
-        document.getElementById("opt1").addEventListener("click", respond);
-        document.getElementById("opt2").addEventListener("click", respond);
-    });
+        opcoes.appendChild(btnSim);
+        opcoes.appendChild(btnNao);
+        ring.appendChild(pergunta);
+        ring.appendChild(opcoes);
+    };
 
+    ring.addEventListener("click", abrirPergunta);
     document.body.appendChild(ring);
-}
-
-// === HELPER PARA CARREGAR O SCRIPT DO MOSAICO COM SEGURANÇA ===
-function carregarScriptMosaico(callback) {
-    if (typeof Pmframe !== "undefined") {
-        callback();
-        return;
-    }
-
-    const scriptExistente = document.querySelector('script[src*="mosaicEmbed.js"]');
-    if (scriptExistente) {
-        scriptExistente.addEventListener("load", callback, { once: true });
-        return;
-    }
-
-    const script = document.createElement("script");
-    script.src = "https://cdn.picturemosaics.com/photo-mosaic-tool/js/mosaicEmbed.js";
-    script.async = true;
-    script.onload = callback;
-    document.body.appendChild(script);
-}
-
-// === EASTER EGG 3: MOSAICO ("euteamo" / 10 toques) ===
-function iniciarMosaicoAmor() {
-    // Evita abrir duas telas de mosaico ao mesmo tempo
-    if (document.getElementById("overlayMosaicoAmor")) return;
-
-    const musica = document.getElementById("musicaFundo");
-    if (musica) {
-        musica.currentTime = 0;
-        musica.play().catch(() => {});
-    }
-
-    const tela = document.createElement("div");
-    tela.id = "overlayMosaicoAmor";
-    tela.style.position = "fixed";
-    tela.style.top = "0";
-    tela.style.left = "0";
-    tela.style.width = "100vw";
-    tela.style.height = "100vh";
-    tela.style.backgroundColor = "#050505";
-    tela.style.color = "#ff4b6e";
-    tela.style.fontFamily = "'VT323', monospace";
-    tela.style.zIndex = "999999";
-    tela.style.display = "flex";
-    tela.style.flexDirection = "column";
-    tela.style.justifyContent = "center";
-    tela.style.alignItems = "center";
-    tela.style.textAlign = "center";
-    tela.style.padding = "20px";
-    tela.style.boxSizing = "border-box";
-    tela.style.overflowY = "auto";
-    tela.style.opacity = "0";
-    tela.style.transition = "opacity 0.6s ease";
-
-    const titulo = document.createElement("p");
-    titulo.innerText = "> COMPILANDO NOSSAS MEMÓRIAS... EU TE AMO ♡";
-    titulo.style.fontSize = "1.8rem";
-    titulo.style.margin = "0 0 16px 0";
-
-    const mosaicBox = document.createElement("div");
-    mosaicBox.id = "pictureMosaicsEmbed";
-    mosaicBox.style.width = "100%";
-    mosaicBox.style.maxWidth = "680px";
-    mosaicBox.style.minHeight = "320px";
-    mosaicBox.style.borderRadius = "14px";
-    mosaicBox.style.overflow = "hidden";
-    mosaicBox.style.boxShadow = "0 0 35px rgba(255, 75, 110, 0.35)";
-    mosaicBox.style.backgroundColor = "#0d0d12";
-
-    const btnVoltar = document.createElement("button");
-    btnVoltar.innerText = "[ fechar e voltar ]";
-    btnVoltar.style.marginTop = "20px";
-    btnVoltar.style.padding = "10px 22px";
-    btnVoltar.style.background = "transparent";
-    btnVoltar.style.color = "#ff4b6e";
-    btnVoltar.style.border = "1px solid #ff4b6e";
-    btnVoltar.style.borderRadius = "8px";
-    btnVoltar.style.fontFamily = "'VT323', monospace";
-    btnVoltar.style.fontSize = "1.4rem";
-    btnVoltar.style.cursor = "pointer";
-
-    tela.appendChild(titulo);
-    tela.appendChild(mosaicBox);
-    tela.appendChild(btnVoltar);
-    document.body.appendChild(tela);
-
-    requestAnimationFrame(() => {
-        tela.style.opacity = "1";
-    });
-
-    carregarScriptMosaico(() => {
-        try {
-            const pmFrame = new Pmframe({
-                element: "pictureMosaicsEmbed",
-                uid: "M1484961",
-                pid: "p0",
-                stor: "s7/v136"
-            });
-            pmFrame.init();
-        } catch (err) {
-            mosaicBox.innerHTML = `<p style="padding: 24px; font-size: 1.4rem;">não consegui carregar o mosaico agora :(</p>`;
-        }
-    });
-
-    btnVoltar.addEventListener("click", (e) => {
-        e.stopPropagation();
-        if (musica) {
-            musica.pause();
-            musica.currentTime = 0;
-        }
-        tela.style.opacity = "0";
-        setTimeout(() => tela.remove(), 600);
-    });
 }
 
 // === LÓGICA DO TERMINAL / APAGÃO ("grazi" / "murilo") ===
