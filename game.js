@@ -90,20 +90,24 @@
         ],
 
         // Grazi: coroa dourada, cabelo castanho e vestido rosa.
-        grazi: [
-            "...y.y....",
-            "..yyyyyy..",
-            ".hhhhhhhh.",
-            "hhsssssshh",
-            "hhskssskhh",
-            "hhsssssshh",
-            ".hhhhhhhh.",
-            ".hh.pp.hh.",
-            "..pppppp..",
-            ".pppppppp.",
-            "..pppppp..",
-            "...ww.ww.."
-        ],
+        
+grazi: [
+    "...hhhh...",
+    "..hhhhhhh..",
+    ".hhhhhhhhhh",
+    "hhssssssshh",
+    "hhskssskshh",
+    "hhssssssshh",
+    ".hhssssshh.",
+    "..hhhhhhh..",
+    ".hhppppphh.",
+    ".ppppppppp.",
+    "..ppppppp..",
+    "..ppppppp..",
+    "..kk...kk..",
+    ".kk.....kk."
+],
+
 
         letter: [
             ".kkkkkkkk.",
@@ -168,7 +172,7 @@
 
     const grazi = {
         x: canvas.width - 95,
-        y: GROUND_Y - 36,
+        y: GROUND_Y - 42,
         barsLift: 0
     };
 
