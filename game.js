@@ -127,6 +127,7 @@
     let baseSpeed = 4.5;
     let kfcTimer = 0;
     let phaseTimer = 0;
+    let letterOpenedAt = 0;
     let waitingLetterClose = false;
     let popups = [];
     let kissHearts = [];
@@ -175,6 +176,7 @@
         baseSpeed = 4.5;
         kfcTimer = 0;
         phaseTimer = 0;
+        letterOpenedAt = 0;
         waitingLetterClose = false;
         enemies = [];
         items = [];
@@ -244,10 +246,10 @@
     }
 
     function startKissAnimation() {
-        if (state === "kissing" || state === "won") return;
+        if (state !== "letter" || !waitingLetterClose) return;
         waitingLetterClose = false;
         state = "kissing";
-        phaseTimer = 125;
+        phaseTimer = 130;
         kissHearts = [];
         player.y = GROUND_Y - player.h;
         grazi.y = GROUND_Y - 36;
@@ -258,6 +260,7 @@
     function openLetterStep() {
         state = "letter";
         waitingLetterClose = true;
+        letterOpenedAt = Date.now();
 
         if (letterModal) {
             letterModal.style.zIndex = "1000005";
@@ -270,38 +273,44 @@
         }
     }
 
-    function handleLetterClosed() {
-        if (state === "letter" && waitingLetterClose) {
-            if (letterModal) {
-                letterModal.classList.remove("show");
-                letterModal.style.display = "";
-            }
-            startKissAnimation();
+    function finishReadingLetter() {
+        if (!waitingLetterClose || state !== "letter") return;
+        if (Date.now() - letterOpenedAt < 250) return;
+
+        if (letterModal) {
+            letterModal.classList.remove("show");
+            letterModal.style.display = "";
         }
+        startKissAnimation();
     }
 
     if (closeLetterBtn) {
         closeLetterBtn.addEventListener("click", () => {
-            handleLetterClosed();
+            finishReadingLetter();
         });
     }
 
     if (letterModal) {
         letterModal.addEventListener("click", (e) => {
             if (e.target === letterModal) {
-                handleLetterClosed();
+                finishReadingLetter();
             }
         });
 
         const observer = new MutationObserver(() => {
             if (!waitingLetterClose || state !== "letter") return;
+            if (Date.now() - letterOpenedAt < 250) return;
+
             const hiddenByClass = !letterModal.classList.contains("show");
-            const hiddenByStyle = getComputedStyle(letterModal).display === "none" ||
+            const hiddenByStyle =
+                getComputedStyle(letterModal).display === "none" ||
                 getComputedStyle(letterModal).opacity === "0";
+
             if (hiddenByClass || hiddenByStyle) {
                 startKissAnimation();
             }
         });
+
         observer.observe(letterModal, {
             attributes: true,
             attributeFilter: ["class", "style"]
@@ -322,24 +331,29 @@
 
         if (score < GOAL_SCORE) {
             if (frame % 4 === 0) {
-                score += 1;
+                score = Math.min(GOAL_SCORE, score + 1);
                 baseSpeed = Math.min(7.2, 4.5 + score / 250);
             }
             spawnEntities();
         } else {
+            score = GOAL_SCORE;
             const targetPrisonX = canvas.width - 122;
-            prison.x = Math.max(targetPrisonX, prison.x - Math.max(speed, 4.5));
+            prison.x = Math.max(targetPrisonX, prison.x - Math.max(speed, 5));
             grazi.x = prison.x + 24;
 
             const stopX = grazi.x - player.w - 22;
-            if (prison.x <= targetPrisonX + 2 && player.x < stopX) {
-                player.x = Math.min(stopX, player.x + 4.5);
-            } else if (prison.x <= targetPrisonX + 2 && player.x >= stopX) {
-                player.x = stopX;
-                state = "freeing";
-                phaseTimer = 55;
-                addPopup("TIRANDO DA PRISÃO!", player.x - 10, GROUND_Y - 58, "#ffd166");
-                return;
+            if (prison.x <= targetPrisonX + 4) {
+                if (player.x < stopX) {
+                    player.x = Math.min(stopX, player.x + 5);
+                } else {
+                    player.x = stopX;
+                    player.y = GROUND_Y - player.h;
+                    player.vy = 0;
+                    state = "freeing";
+                    phaseTimer = 55;
+                    addPopup("TIRANDO DA PRISÃO!", player.x - 10, GROUND_Y - 58, "#ffd166");
+                    return;
+                }
             }
         }
 
