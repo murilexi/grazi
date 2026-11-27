@@ -8,9 +8,6 @@
     const letterModal = document.getElementById("letterModal");
     const closeLetterBtn = document.getElementById("closeLetter");
 
-    // =========================================================================
-    // PIXEL ART (edite as matrizes aqui para melhorar sua arte depois)
-    // =========================================================================
     const PIXEL = 3;
 
     const PALETTE = {
@@ -119,9 +116,6 @@
         }
     }
 
-    // =========================================================================
-    // ESTADOS E MECÂNICA
-    // =========================================================================
     const GROUND_Y = 196;
     const GOAL_SCORE = 500;
 
@@ -130,10 +124,10 @@
     let state = "idle";
     let score = 0;
     let frame = 0;
-    let baseSpeed = 4.2;
+    let baseSpeed = 4.5;
     let kfcTimer = 0;
     let phaseTimer = 0;
-    let letterOpened = false;
+    let waitingLetterClose = false;
     let popups = [];
     let kissHearts = [];
 
@@ -178,10 +172,10 @@
     function resetGame() {
         score = 0;
         frame = 0;
-        baseSpeed = 4.2;
+        baseSpeed = 4.5;
         kfcTimer = 0;
         phaseTimer = 0;
-        letterOpened = false;
+        waitingLetterClose = false;
         enemies = [];
         items = [];
         popups = [];
@@ -199,11 +193,11 @@
         grazi.barsLift = 0;
 
         state = "intro";
-        phaseTimer = 110;
+        phaseTimer = 100;
     }
 
     function addPopup(text, x, y, color = "#fff") {
-        popups.push({ text, x, y, color, life: 50 });
+        popups.push({ text, x, y, color, life: 55 });
     }
 
     function startPlayingFromIntro() {
@@ -226,9 +220,9 @@
     }
 
     function spawnEntities() {
-        if (score >= GOAL_SCORE - 40) return;
+        if (score >= GOAL_SCORE - 30) return;
 
-        if (frame % 88 === 0 && Math.random() > 0.16) {
+        if (frame % 85 === 0 && Math.random() > 0.15) {
             enemies.push({
                 x: canvas.width + 20,
                 y: GROUND_Y - 36,
@@ -237,7 +231,7 @@
             });
         }
 
-        if (frame % 125 === 0 && Math.random() > 0.22) {
+        if (frame % 120 === 0 && Math.random() > 0.2) {
             const type = Math.random() > 0.45 ? "maracuja" : "kfc";
             items.push({
                 type,
@@ -249,40 +243,74 @@
         }
     }
 
+    function startKissAnimation() {
+        if (state === "kissing" || state === "won") return;
+        waitingLetterClose = false;
+        state = "kissing";
+        phaseTimer = 125;
+        kissHearts = [];
+        player.y = GROUND_Y - player.h;
+        grazi.y = GROUND_Y - 36;
+        player.x = prison.x - player.w - 4;
+        grazi.x = prison.x - 16;
+    }
+
     function openLetterStep() {
         state = "letter";
-        letterOpened = false;
+        waitingLetterClose = true;
 
         if (letterModal) {
-            letterOpened = true;
+            letterModal.style.zIndex = "1000005";
             letterModal.classList.add("show");
+            if (getComputedStyle(letterModal).display === "none") {
+                letterModal.style.display = "flex";
+            }
         } else {
             startKissAnimation();
         }
     }
 
-    function startKissAnimation() {
-        state = "kissing";
-        phaseTimer = 115; // ~1.9s de animação do beijo
-        kissHearts = [];
-        // Posiciona os dois pertinho na frente da cela aberta
-        player.x = prison.x - player.w - 4;
-        grazi.x = prison.x - 16;
-        player.y = GROUND_Y - player.h;
-        grazi.y = GROUND_Y - 36;
+    function handleLetterClosed() {
+        if (state === "letter" && waitingLetterClose) {
+            if (letterModal) {
+                letterModal.classList.remove("show");
+                letterModal.style.display = "";
+            }
+            startKissAnimation();
+        }
     }
 
-    function onLetterClosed() {
-        if (state !== "letter" || !letterOpened) return;
-        letterOpened = false;
-        startKissAnimation();
+    if (closeLetterBtn) {
+        closeLetterBtn.addEventListener("click", () => {
+            handleLetterClosed();
+        });
+    }
+
+    if (letterModal) {
+        letterModal.addEventListener("click", (e) => {
+            if (e.target === letterModal) {
+                handleLetterClosed();
+            }
+        });
+
+        const observer = new MutationObserver(() => {
+            if (!waitingLetterClose || state !== "letter") return;
+            const hiddenByClass = !letterModal.classList.contains("show");
+            const hiddenByStyle = getComputedStyle(letterModal).display === "none" ||
+                getComputedStyle(letterModal).opacity === "0";
+            if (hiddenByClass || hiddenByStyle) {
+                startKissAnimation();
+            }
+        });
+        observer.observe(letterModal, {
+            attributes: true,
+            attributeFilter: ["class", "style"]
+        });
     }
 
     function updateIntro() {
         phaseTimer--;
-        if (phaseTimer <= 0) {
-            startPlayingFromIntro();
-        }
+        if (phaseTimer <= 0) startPlayingFromIntro();
     }
 
     function updatePlaying() {
@@ -293,22 +321,23 @@
         const speed = baseSpeed * speedMult;
 
         if (score < GOAL_SCORE) {
-            if (frame % 6 === 0) {
+            if (frame % 4 === 0) {
                 score += 1;
-                baseSpeed = Math.min(7.2, 4.2 + score / 230);
+                baseSpeed = Math.min(7.2, 4.5 + score / 250);
             }
             spawnEntities();
         } else {
             const targetPrisonX = canvas.width - 122;
-            prison.x = Math.max(targetPrisonX, prison.x - speed);
+            prison.x = Math.max(targetPrisonX, prison.x - Math.max(speed, 4.5));
             grazi.x = prison.x + 24;
 
-            if (prison.x <= targetPrisonX + 2 && player.x + player.w + 22 < grazi.x) {
-                player.x += Math.min(speed, grazi.x - 24 - (player.x + player.w));
-            } else if (player.x + player.w + 22 >= grazi.x) {
-                player.x = grazi.x - player.w - 22;
+            const stopX = grazi.x - player.w - 22;
+            if (prison.x <= targetPrisonX + 2 && player.x < stopX) {
+                player.x = Math.min(stopX, player.x + 4.5);
+            } else if (prison.x <= targetPrisonX + 2 && player.x >= stopX) {
+                player.x = stopX;
                 state = "freeing";
-                phaseTimer = 50;
+                phaseTimer = 55;
                 addPopup("TIRANDO DA PRISÃO!", player.x - 10, GROUND_Y - 58, "#ffd166");
                 return;
             }
@@ -393,23 +422,20 @@
         phaseTimer--;
         grazi.barsLift = Math.min(prison.h - 10, grazi.barsLift + 2.2);
 
-        if (phaseTimer <= 20) {
+        if (phaseTimer <= 22) {
             const targetX = player.x + player.w + 6;
             if (grazi.x > targetX) {
                 grazi.x = Math.max(targetX, grazi.x - 2.6);
             }
         }
 
-        if (phaseTimer <= 0) {
-            openLetterStep();
-        }
+        if (phaseTimer <= 0) openLetterStep();
     }
 
     function updateKissing() {
         phaseTimer--;
         const centerX = (player.x + player.w + grazi.x) / 2;
 
-        // Aproxima suavemente e faz um pulinho de comemoração
         const targetPlayerX = grazi.x - player.w + 4;
         if (player.x < targetPlayerX) {
             player.x = Math.min(targetPlayerX, player.x + 1.4);
@@ -461,13 +487,11 @@
     function draw() {
         ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-        // Chão pixelado
         ctx.fillStyle = "#ff4b6e";
         ctx.fillRect(0, GROUND_Y, canvas.width, 3);
         ctx.fillStyle = "#1b1420";
         ctx.fillRect(0, GROUND_Y + 3, canvas.width, canvas.height - GROUND_Y - 3);
 
-        // HUD
         ctx.fillStyle = "#ff4b6e";
         ctx.font = "20px 'VT323', monospace";
         ctx.fillText(`PONTOS: ${score} / ${GOAL_SCORE}`, 14, 24);
@@ -481,17 +505,14 @@
             ctx.fillText("KFC ATIVO", 355, 24);
         }
 
-        // Prisão + Grazi
-        if (score >= GOAL_SCORE - 40 || prison.x < canvas.width + 100) {
+        if (score >= GOAL_SCORE - 30 || prison.x < canvas.width + 100) {
             drawPrison();
             drawSprite(SPRITES.grazi, grazi.x, grazi.y, PIXEL);
         }
 
-        // Inimigos e itens
         enemies.forEach((e) => drawSprite(SPRITES.mason, e.x, e.y, PIXEL));
         items.forEach((it) => drawSprite(SPRITES[it.type], it.x, it.y, PIXEL));
 
-        // Jogador
         if (kfcTimer > 0 && frame % 6 < 3) {
             ctx.save();
             ctx.globalAlpha = 0.65;
@@ -501,12 +522,10 @@
             drawSprite(SPRITES.player, player.x, player.y, player.scale);
         }
 
-        // Cartinha sendo entregue
         if (state === "letter") {
             drawSprite(SPRITES.letter, player.x + player.w - 2, player.y + 12, 2.5);
         }
 
-        // Animação do beijo
         if (state === "kissing") {
             const midX = (player.x + player.w + grazi.x) / 2;
             ctx.fillStyle = "#ff85a1";
@@ -525,14 +544,12 @@
             });
         }
 
-        // Popups
         popups.forEach((p) => {
             ctx.fillStyle = p.color;
             ctx.font = "16px 'VT323', monospace";
             ctx.fillText(p.text, p.x, p.y);
         });
 
-        // Tela inicial do jogo
         if (state === "intro") {
             ctx.fillStyle = "rgba(0,0,0,0.82)";
             ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -592,7 +609,7 @@
     function closeGame() {
         modal.style.display = "none";
         state = "idle";
-        letterOpened = false;
+        waitingLetterClose = false;
         if (animId) {
             cancelAnimationFrame(animId);
             animId = null;
@@ -600,13 +617,6 @@
     }
 
     window.iniciarMiniGame = openGame;
-
-    if (closeLetterBtn) {
-        closeLetterBtn.addEventListener("click", () => {
-            if (letterModal) letterModal.classList.remove("show");
-            onLetterClosed();
-        });
-    }
 
     canvas.addEventListener("pointerdown", (e) => {
         e.preventDefault();
