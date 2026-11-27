@@ -22,23 +22,29 @@
         y: "#ffd166",
         o: "#f77f00",
         b: "#8d99ae",
-        p: "#ff85a1"
+        p: "#ff85a1",
+        n: "#171d2a",
+        a: "#626a73"
     };
 
     const SPRITES = {
+        // Murilo: cabelo cacheado, cavanhaque, jaqueta escura e skate.
+        // O skate faz parte do desenho; a caixa de colisão continua alinhada ao sprite.
         player: [
-            "..hhhhh..",
-            ".hhhhhhh.",
-            "..sssss..",
-            "..skssk..",
-            "...shh...",
-            ".cccccccc",
-            "cc.cccc.cc",
-            "s..cccc..s",
-            "...cccc..",
-            "..gg..gg.",
-            "..gg..gg.",
-            "..kk..kk."
+            "...hhhhh...",
+            "..hhhhhhh..",
+            ".hhhhh.hhh.",
+            ".hhssssshh.",
+            "..sskskss..",
+            "...sddds...",
+            "...nnnnn...",
+            "..nnnnnnn..",
+            ".nnaaaaann.",
+            ".nnnaaaann.",
+            "..nn..nn...",
+            "..kk..kk...",
+            "..bbbbbbb..",
+            "...k...k..."
         ],
         mason: [
             "..kkkkk..",
@@ -135,8 +141,8 @@
     const player = {
         x: 60,
         y: GROUND_Y - 36,
-        w: 27,
-        h: 36,
+        w: 33,
+        h: 42,
         scale: PIXEL,
         vy: 0,
         gravity: 0.68,
@@ -165,8 +171,8 @@
         const bottom = player.y + player.h;
         player.big = isBig;
         player.scale = isBig ? 4.2 : PIXEL;
-        player.w = Math.round(9 * player.scale);
-        player.h = Math.round(12 * player.scale);
+        player.w = Math.round(11 * player.scale);
+        player.h = Math.round(14 * player.scale);
         player.y = bottom - player.h;
     }
 
