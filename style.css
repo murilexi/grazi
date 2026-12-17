@@ -4,8 +4,10 @@
     padding: 0;
 }
 
+/* Corpo usa Plus Jakarta Sans (a VT323 fica só pro terminal e pro jogo).
+   Se quiser voltar ao visual antigo, troque por: 'VT323', monospace */
 body {
-    font-family: 'VT323', monospace;
+    font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
     background-color: #0b0b10;
     color: #f5f5f5;
     display: flex;
@@ -137,7 +139,7 @@ h1 {
     user-select: none;
     pointer-events: none;
     animation: floatUp 4s linear forwards;
-    z-index: 100;
+    z-index: 1000010; /* acima dos overlays (mosaico, terminal) */
 }
 
 @keyframes floatUp {
@@ -331,4 +333,137 @@ h1 {
 
 #mainPhoto {
     cursor: pointer;
+}
+
+/* === MOSAICO (cheat code "euteamo") === */
+.mosaico-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 999999;
+    background: rgba(5, 5, 8, 0.96);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    padding: 20px;
+    font-family: 'VT323', monospace;
+    color: #ff4b6e;
+    text-align: center;
+    opacity: 0;
+    transition: opacity 0.6s ease;
+    cursor: pointer;
+}
+
+.mosaico-overlay.show {
+    opacity: 1;
+}
+
+.mosaico-overlay h2 {
+    font-size: 2rem;
+    font-weight: 400;
+    letter-spacing: 1px;
+}
+
+.mosaico-overlay img {
+    max-width: min(92vw, 720px);
+    max-height: 62vh;
+    border-radius: 14px;
+    border: 1px solid #ff4b6e;
+    box-shadow: 0 0 50px rgba(255, 75, 110, 0.45);
+    object-fit: contain;
+    background: #0d0d14;
+}
+
+.mosaico-overlay .mosaico-erro {
+    max-width: 90vw;
+    border: 1px dashed #ff4b6e;
+    border-radius: 12px;
+    padding: 18px 22px;
+    font-size: 1.3rem;
+    color: #ffd166;
+}
+
+.mosaico-overlay a {
+    color: #fff;
+    background: #ff4b6e;
+    padding: 6px 18px;
+    border-radius: 999px;
+    text-decoration: none;
+    font-size: 1.3rem;
+}
+
+.mosaico-overlay .mosaico-dica {
+    color: #666;
+    font-size: 1.1rem;
+}
+
+/* === MINIJOGO === */
+.game-modal {
+    display: none; /* o JS troca para flex ao abrir */
+    position: fixed;
+    inset: 0;
+    z-index: 999998;
+    background: radial-gradient(ellipse at 50% 30%, rgba(60, 14, 40, 0.97), rgba(5, 5, 8, 0.98) 70%);
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    font-family: 'VT323', monospace;
+    color: #ff4b6e;
+}
+
+.game-frame {
+    width: 100%;
+    max-width: 560px;
+    padding: 12px 12px 10px;
+    background: #0d0d14;
+    border: 1px solid #ff4b6e;
+    border-radius: 16px;
+    box-shadow: 0 0 40px rgba(255, 75, 110, 0.28), inset 0 0 20px rgba(255, 75, 110, 0.06);
+}
+
+.game-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+    font-size: 1.35rem;
+    letter-spacing: 1px;
+}
+
+.game-header button {
+    background: none;
+    border: 1px solid #ff4b6e;
+    color: #ff4b6e;
+    padding: 2px 12px;
+    border-radius: 8px;
+    font-family: inherit;
+    font-size: 1.1rem;
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s;
+}
+
+.game-header button:hover {
+    background: #ff4b6e;
+    color: #0d0d14;
+}
+
+.game-canvas {
+    display: block;
+    width: 100%;
+    height: auto;
+    background: #0d0d14;
+    border-radius: 10px;
+    image-rendering: pixelated;
+    touch-action: manipulation;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+}
+
+#gameHint {
+    margin: 8px 0 0;
+    font-size: 1.15rem;
+    color: #aaa;
+    text-align: center;
 }

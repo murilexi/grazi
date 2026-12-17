@@ -1,4 +1,3 @@
-
 (() => {
     const canvas = document.getElementById("gameCanvas");
     if (!canvas) return;
@@ -9,6 +8,15 @@
     const letterModal = document.getElementById("letterModal");
     const closeLetterBtn = document.getElementById("closeLetter");
 
+    // Tamanho lógico do jogo (o canvas real é maior em telas retina pra ficar nítido)
+    const W = 560;
+    const H = 240;
+    const DPR = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = W * DPR;
+    canvas.height = H * DPR;
+    canvas.style.aspectRatio = `${W} / ${H}`;
+
+    const FONT = "'VT323', monospace";
     const PIXEL = 3;
 
     const PALETTE = {
@@ -29,24 +37,58 @@
         t: "#28d7e5",
         q: "#fff0a6",
         v: "#ff5d73",
-        m: "#754c24"
+        m: "#754c24",
+        j: "#2f3a52", // jaqueta (realce)
+        l: "#7a4a2a"  // brilho do cabelo
     };
 
     const SPRITES = {
-        // Murilo: cabelo cacheado, cavanhaque, jaqueta e skate.
-        player: [
+        // Murilo: cabelo cacheado, cavanhaque, jaqueta e skate (3 quadros: correndo A, correndo B, pulando)
+        playerA: [
             "...hhhhh...",
-            "..hhhhhhh..",
-            ".hhhhh.hhh.",
+            "..hlhhhhh..",
+            ".hhhhhlhhh.",
             ".hhssssshh.",
             "..sskskss..",
             "...sddds...",
-            "...nnnnn...",
-            "..nnnnnnn..",
-            ".nnaaaaann.",
-            "..nnnaaaann.",
+            "...jjjjj...",
+            "..jjjjjjj..",
+            ".jjaaaaajj.",
+            "..jjaaaajj.",
             "..nn..nn...",
             "..kk..kk...",
+            ".tqqqqqqqt.",
+            "..v.....v.."
+        ],
+        playerB: [
+            "...hhhhh...",
+            "..hlhhhhh..",
+            ".hhhhhlhhh.",
+            ".hhssssshh.",
+            "..sskskss..",
+            "...sddds...",
+            "...jjjjj...",
+            "..jjjjjjj..",
+            ".jjaaaaajj.",
+            "..jjaaaajj.",
+            "...nn.nn...",
+            "...kk.kk...",
+            ".tqqqqqqqt.",
+            ".v.......v."
+        ],
+        playerJump: [
+            "...hhhhh...",
+            "..hlhhhhh..",
+            ".hhhhhlhhh.",
+            ".hhssssshh.",
+            "..sskskss..",
+            "...sddds...",
+            ".j.jjjjj.j.",
+            ".jjjjjjjjj.",
+            "..jaaaaaj..",
+            "..jjaaajj..",
+            "...nn.nn...",
+            "...kk.kk...",
             ".tqqqqqqqt.",
             "..v.....v.."
         ],
@@ -129,13 +171,44 @@
                 ctx.fillRect(
                     Math.round(x + col * scale),
                     Math.round(y + row * scale),
-                    scale,
-                    scale
+                    Math.ceil(scale),
+                    Math.ceil(scale)
                 );
             }
         }
     }
 
+    // ---------- helpers de desenho ----------
+    function rr(x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.arcTo(x + w, y, x + w, y + h, r);
+        ctx.arcTo(x + w, y + h, x, y + h, r);
+        ctx.arcTo(x, y + h, x, y, r);
+        ctx.arcTo(x, y, x + w, y, r);
+        ctx.closePath();
+    }
+
+    function glowText(text, x, y, color, size, align = "left", blur = 8) {
+        ctx.save();
+        ctx.font = `${size}px ${FONT}`;
+        ctx.textAlign = align;
+        ctx.shadowColor = color;
+        ctx.shadowBlur = blur;
+        ctx.fillStyle = color;
+        ctx.fillText(text, x, y);
+        ctx.restore();
+    }
+
+    function shadowAt(cx, width, lift = 0) {
+        const k = Math.max(0.35, 1 - lift / 110);
+        ctx.fillStyle = "rgba(0,0,0,0.38)";
+        ctx.beginPath();
+        ctx.ellipse(cx, GROUND_Y + 5, (width / 2) * k, 3.2 * k, 0, 0, Math.PI * 2);
+        ctx.fill();
+    }
+
+    // ---------- constantes e estado ----------
     const GROUND_Y = 196;
     const GOAL_SCORE = 500;
 
@@ -144,6 +217,10 @@
     let state = "idle";
     let score = 0;
     let frame = 0;
+    let tick = 0;          // contador de animação (roda sempre)
+    let scroll = 0;        // deslocamento do cenário
+    let curSpeed = 0;
+    let shake = 0;
     let baseSpeed = 4.5;
     let kfcTimer = 0;
     let phaseTimer = 0;
@@ -151,6 +228,7 @@
     let waitingLetterClose = false;
     let popups = [];
     let kissHearts = [];
+    let sparks = [];
 
     const player = {
         x: 60,
@@ -167,13 +245,13 @@
     };
 
     const grazi = {
-        x: canvas.width - 95,
+        x: W - 95,
         y: GROUND_Y - 36,
         barsLift: 0
     };
 
     const prison = {
-        x: canvas.width - 122,
+        x: W - 122,
         w: 76,
         h: 84
     };
@@ -181,6 +259,157 @@
     let enemies = [];
     let items = [];
 
+    // ---------- cenário (gerado uma vez) ----------
+    const stars = Array.from({ length: 46 }, () => ({
+        x: Math.random() * W,
+        y: Math.random() * 130,
+        r: Math.random() > 0.85 ? 2 : 1,
+        p: Math.random() * 6.28
+    }));
+
+    function makeSkyline(minH, maxH, minW, maxW) {
+        const list = [];
+        let x = 0;
+        while (x < W * 2) {
+            const w = minW + Math.floor(Math.random() * (maxW - minW));
+            const h = minH + Math.floor(Math.random() * (maxH - minH));
+            list.push({ x, w, h, seed: Math.floor(Math.random() * 1000) });
+            x += w + Math.floor(Math.random() * 6);
+        }
+        const total = x;
+        return { list, total };
+    }
+
+    const farCity = makeSkyline(30, 78, 22, 44);
+    const nearCity = makeSkyline(24, 62, 26, 52);
+
+    const skyGradient = (() => {
+        const g = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
+        g.addColorStop(0, "#0c0818");
+        g.addColorStop(0.55, "#241032");
+        g.addColorStop(1, "#4d1838");
+        return g;
+    })();
+
+    function drawSkyline(city, color, speedFactor, windows) {
+        const off = (scroll * speedFactor) % city.total;
+
+        for (const b of city.list) {
+            let px = b.x - off;
+            if (px + b.w < 0) px += city.total;
+            if (px > W) continue;
+
+            ctx.fillStyle = color;
+            ctx.fillRect(Math.round(px), GROUND_Y - b.h, b.w, b.h);
+
+            if (windows) {
+                ctx.fillStyle = "rgba(255, 209, 102, 0.55)";
+                for (let wy = GROUND_Y - b.h + 6; wy < GROUND_Y - 6; wy += 9) {
+                    for (let wx = 4; wx < b.w - 4; wx += 8) {
+                        if (((b.seed + wx * 7 + wy * 13) % 5) < 2) {
+                            ctx.fillRect(Math.round(px) + wx, wy, 3, 3);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    function drawBackground() {
+        // céu
+        ctx.fillStyle = skyGradient;
+        ctx.fillRect(0, 0, W, GROUND_Y);
+
+        // estrelas piscando
+        for (const s of stars) {
+            ctx.globalAlpha = 0.35 + 0.65 * Math.abs(Math.sin(tick * 0.03 + s.p));
+            ctx.fillStyle = "#fff";
+            ctx.fillRect(s.x, s.y, s.r, s.r);
+        }
+        ctx.globalAlpha = 1;
+
+        // lua com brilho
+        const glow = ctx.createRadialGradient(470, 52, 4, 470, 52, 56);
+        glow.addColorStop(0, "rgba(255, 233, 199, 0.35)");
+        glow.addColorStop(1, "rgba(255, 233, 199, 0)");
+        ctx.fillStyle = glow;
+        ctx.fillRect(400, 0, 140, 120);
+
+        ctx.fillStyle = "#ffe9c7";
+        ctx.beginPath();
+        ctx.arc(470, 52, 18, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#f2d3a8";
+        ctx.beginPath();
+        ctx.arc(463, 47, 4, 0, Math.PI * 2);
+        ctx.arc(477, 58, 3, 0, Math.PI * 2);
+        ctx.fill();
+
+        // cidade em duas camadas (parallax)
+        drawSkyline(farCity, "#1d1030", 0.18, false);
+        drawSkyline(nearCity, "#150b24", 0.45, true);
+
+        // chão
+        ctx.fillStyle = "#1b1420";
+        ctx.fillRect(0, GROUND_Y, W, H - GROUND_Y);
+
+        ctx.save();
+        ctx.shadowColor = "#ff4b6e";
+        ctx.shadowBlur = 10;
+        ctx.fillStyle = "#ff4b6e";
+        ctx.fillRect(0, GROUND_Y, W, 3);
+        ctx.restore();
+
+        // marcas de pista rolando
+        ctx.fillStyle = "#33243d";
+        const d1 = 46;
+        for (let x = -((scroll * 1) % d1); x < W; x += d1) {
+            ctx.fillRect(Math.round(x), GROUND_Y + 14, 22, 3);
+        }
+        ctx.fillStyle = "#271a30";
+        const d2 = 30;
+        for (let x = -((scroll * 1.3) % d2); x < W; x += d2) {
+            ctx.fillRect(Math.round(x), GROUND_Y + 28, 10, 2);
+        }
+    }
+
+    // ---------- partículas ----------
+    function spawnSparks(x, y, color, n = 10) {
+        for (let i = 0; i < n; i++) {
+            const a = Math.random() * Math.PI * 2;
+            const sp = 1 + Math.random() * 3;
+            sparks.push({
+                x, y,
+                vx: Math.cos(a) * sp,
+                vy: Math.sin(a) * sp - 1.5,
+                life: 26 + Math.random() * 16,
+                max: 42,
+                color
+            });
+        }
+    }
+
+    function updateSparks() {
+        for (let i = sparks.length - 1; i >= 0; i--) {
+            const s = sparks[i];
+            s.x += s.vx;
+            s.y += s.vy;
+            s.vy += 0.14;
+            s.life--;
+            if (s.life <= 0) sparks.splice(i, 1);
+        }
+    }
+
+    function drawSparks() {
+        for (const s of sparks) {
+            ctx.globalAlpha = Math.max(0, s.life / s.max);
+            ctx.fillStyle = s.color;
+            ctx.fillRect(Math.round(s.x), Math.round(s.y), 3, 3);
+        }
+        ctx.globalAlpha = 1;
+    }
+
+    // ---------- lógica ----------
     function applyPlayerSize(isBig) {
         const bottom = player.y + player.h;
 
@@ -196,6 +425,8 @@
     function resetGame() {
         score = 0;
         frame = 0;
+        scroll = 0;
+        shake = 0;
         baseSpeed = 4.5;
         kfcTimer = 0;
         phaseTimer = 0;
@@ -205,6 +436,7 @@
         items = [];
         popups = [];
         kissHearts = [];
+        sparks = [];
 
         applyPlayerSize(false);
         player.x = 60;
@@ -212,13 +444,20 @@
         player.vy = 0;
         player.grounded = true;
 
-        prison.x = canvas.width + 140;
+        prison.x = W + 140;
         grazi.x = prison.x + 24;
         grazi.y = GROUND_Y - 36;
         grazi.barsLift = 0;
 
         state = "intro";
         phaseTimer = 100;
+    }
+
+    function die() {
+        state = "gameover";
+        shake = 14;
+        spawnSparks(player.x + player.w / 2, player.y + player.h / 2, "#ff4b6e", 22);
+        spawnSparks(player.x + player.w / 2, player.y + player.h / 2, "#ffd166", 10);
     }
 
     function addPopup(text, x, y, color = "#fff") {
@@ -243,6 +482,7 @@
         if (state === "playing" && player.grounded) {
             player.vy = player.big ? player.superJump : player.baseJump;
             player.grounded = false;
+            spawnSparks(player.x + player.w / 2, GROUND_Y, "#8d99ae", 4);
         }
     }
 
@@ -252,7 +492,7 @@
         // Inimigos surgem um pouco mais frequentemente.
         if (frame % 78 === 0 && Math.random() > 0.10) {
             enemies.push({
-                x: canvas.width + 20,
+                x: W + 20,
                 y: GROUND_Y - 36,
                 w: 27,
                 h: 36
@@ -264,7 +504,7 @@
 
             items.push({
                 type,
-                x: canvas.width + 20,
+                x: W + 20,
                 y: GROUND_Y - (Math.random() > 0.5 ? 84 : 44),
                 w: 24,
                 h: 24
@@ -351,6 +591,7 @@
 
     function updateIntro() {
         phaseTimer--;
+        curSpeed = 0.8;
 
         if (phaseTimer <= 0) {
             startPlayingFromIntro();
@@ -364,6 +605,7 @@
 
         const speedMult = kfcTimer > 0 ? 1.3 : 1;
         const speed = baseSpeed * speedMult;
+        curSpeed = speed;
 
         if (score < GOAL_SCORE) {
             if (frame % 4 === 0) {
@@ -376,8 +618,9 @@
             spawnEntities();
         } else {
             score = GOAL_SCORE;
+            curSpeed = 1.5;
 
-            const targetPrisonX = canvas.width - 122;
+            const targetPrisonX = W - 122;
 
             prison.x = Math.max(
                 targetPrisonX,
@@ -452,6 +695,7 @@
 
                     if (stomped) player.vy = -8.5;
 
+                    spawnSparks(e.x + e.w / 2, e.y + e.h / 2, "#ffd166", 12);
                     addPopup("+50", e.x, e.y - 10, "#ffd166");
                     continue;
 
@@ -460,6 +704,8 @@
 
                     applyPlayerSize(false);
                     kfcTimer = 50;
+                    shake = 6;
+                    spawnSparks(player.x + player.w / 2, player.y + player.h / 2, "#ffd166", 14);
 
                     addPopup(
                         "ENCOLHEU!",
@@ -471,7 +717,7 @@
                     continue;
 
                 } else {
-                    state = "gameover";
+                    die();
                     return;
                 }
             }
@@ -502,6 +748,7 @@
                         score = Math.min(GOAL_SCORE, score + 50);
                     }
 
+                    spawnSparks(it.x + 12, it.y + 12, "#ffd166", 14);
                     addPopup(
                         "SUCO DE MARACUJÁ! +PULO",
                         player.x,
@@ -516,6 +763,7 @@
                         score = Math.min(GOAL_SCORE, score + 100);
                     }
 
+                    spawnSparks(it.x + 12, it.y + 12, "#ff6b6b", 14);
                     addPopup(
                         "KFC TURBO!",
                         player.x,
@@ -544,6 +792,7 @@
 
     function updateFreeing() {
         phaseTimer--;
+        curSpeed = 0;
 
         grazi.barsLift = Math.min(
             prison.h - 10,
@@ -558,6 +807,12 @@
             }
         }
 
+        for (let i = popups.length - 1; i >= 0; i--) {
+            popups[i].y -= 0.7;
+            popups[i].life--;
+            if (popups[i].life <= 0) popups.splice(i, 1);
+        }
+
         if (phaseTimer <= 0) {
             openLetterStep();
         }
@@ -565,6 +820,7 @@
 
     function updateKissing() {
         phaseTimer--;
+        curSpeed = 0;
 
         const centerX = (player.x + player.w + grazi.x) / 2;
 
@@ -606,19 +862,39 @@
             player.y = GROUND_Y - player.h;
             grazi.y = GROUND_Y - 36;
             state = "won";
+
+            // confete de coraçõezinhos
+            for (let i = 0; i < 4; i++) {
+                spawnSparks(W / 2, 80, ["#ff4b6e", "#ffd166", "#ff85a1", "#28d7e5"][i], 14);
+            }
         }
     }
 
+    // ---------- desenho ----------
     function drawPrison() {
         const px = Math.round(prison.x);
         const py = GROUND_Y - prison.h;
 
+        // brilho atrás da jaula
+        const g = ctx.createRadialGradient(px + prison.w / 2, GROUND_Y - 30, 4, px + prison.w / 2, GROUND_Y - 30, 70);
+        g.addColorStop(0, "rgba(255, 75, 110, 0.22)");
+        g.addColorStop(1, "rgba(255, 75, 110, 0)");
+        ctx.fillStyle = g;
+        ctx.fillRect(px - 40, py - 20, prison.w + 80, prison.h + 40);
+
+        // base
+        ctx.fillStyle = "#4a5266";
+        ctx.fillRect(px - 2, GROUND_Y - 5, prison.w + 4, 5);
+
+        // topo
         ctx.fillStyle = PALETTE.b;
         ctx.fillRect(px, py, prison.w, 6);
+        ctx.fillStyle = "#c0c9db";
+        ctx.fillRect(px, py, prison.w, 2);
 
         const maxBarH = Math.max(
             0,
-            prison.h - 6 - grazi.barsLift
+            prison.h - 11 - grazi.barsLift
         );
 
         for (
@@ -626,83 +902,187 @@
             gx < px + prison.w - 4;
             gx += 12
         ) {
+            ctx.fillStyle = PALETTE.b;
             ctx.fillRect(gx, py + 6, 4, maxBarH);
+            ctx.fillStyle = "#c0c9db";
+            ctx.fillRect(gx, py + 6, 1, maxBarH);
         }
     }
 
-    function draw() {
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
+    function drawItem(it) {
+        const bob = Math.sin(tick * 0.09 + it.x * 0.04) * 3;
+        const cx = it.x + it.w / 2;
+        const cy = it.y + it.h / 2 + bob;
 
-        ctx.fillStyle = "#ff4b6e";
-        ctx.fillRect(0, GROUND_Y, canvas.width, 3);
+        const color = it.type === "maracuja" ? "255, 209, 102" : "255, 107, 107";
+        const g = ctx.createRadialGradient(cx, cy, 2, cx, cy, 22);
+        g.addColorStop(0, `rgba(${color}, 0.5)`);
+        g.addColorStop(1, `rgba(${color}, 0)`);
+        ctx.fillStyle = g;
+        ctx.fillRect(cx - 24, cy - 24, 48, 48);
 
-        ctx.fillStyle = "#1b1420";
-        ctx.fillRect(
-            0,
-            GROUND_Y + 3,
-            canvas.width,
-            canvas.height - GROUND_Y - 3
-        );
+        drawSprite(SPRITES[it.type], it.x, it.y + bob, PIXEL);
+    }
 
-        ctx.fillStyle = "#ff4b6e";
-        ctx.font = "20px 'VT323', monospace";
-        ctx.fillText(
-            `PONTOS: ${score} / ${GOAL_SCORE}`,
-            14,
-            24
-        );
+    function drawHUD() {
+        const bx = 14, by = 12, bw = 240, bh = 14;
 
-        if (player.big) {
-            ctx.fillStyle = "#ffd166";
-            ctx.fillText("MARACUJÁ ATIVO", 205, 24);
+        // barra de progresso até a Grazi
+        ctx.fillStyle = "rgba(13, 13, 20, 0.8)";
+        rr(bx - 2, by - 2, bw + 4, bh + 4, 8);
+        ctx.fill();
+
+        ctx.strokeStyle = "#ff4b6e";
+        ctx.lineWidth = 1;
+        rr(bx - 2, by - 2, bw + 4, bh + 4, 8);
+        ctx.stroke();
+
+        const pct = Math.min(1, score / GOAL_SCORE);
+        if (pct > 0) {
+            const fg = ctx.createLinearGradient(bx, 0, bx + bw, 0);
+            fg.addColorStop(0, "#ff4b6e");
+            fg.addColorStop(1, "#ffd166");
+            ctx.fillStyle = fg;
+            rr(bx, by, Math.max(10, bw * pct), bh, 6);
+            ctx.fill();
         }
+
+        glowText("♥", bx + bw + 14, by + 13, "#ff4b6e", 22, "left", 10);
+        glowText(`${score}/${GOAL_SCORE}`, bx + bw / 2, by + 12, "#ffffff", 17, "center", 0);
+
+        // power-ups ativos (canto direito)
+        let px = W - 14;
 
         if (kfcTimer > 0) {
-            ctx.fillStyle = "#ff85a1";
-            ctx.fillText("KFC ATIVO", 355, 24);
+            const label = "KFC TURBO";
+            ctx.font = `17px ${FONT}`;
+            const tw = ctx.measureText(label).width + 20;
+            px -= tw;
+
+            ctx.fillStyle = "rgba(255, 107, 107, 0.18)";
+            rr(px, 10, tw, 22, 8);
+            ctx.fill();
+            ctx.strokeStyle = "#ff6b6b";
+            rr(px, 10, tw, 22, 8);
+            ctx.stroke();
+
+            ctx.fillStyle = "#ff6b6b";
+            ctx.textAlign = "left";
+            ctx.fillText(label, px + 10, 26);
+
+            // barrinha de tempo
+            ctx.fillStyle = "#ff6b6b";
+            ctx.fillRect(px + 6, 29, Math.max(0, (tw - 12) * Math.min(1, kfcTimer / 240)), 2);
+            px -= 8;
         }
 
-        if (
-            score >= GOAL_SCORE - 30 ||
-            prison.x < canvas.width + 100
-        ) {
+        if (player.big) {
+            const label = "MARACUJÁ";
+            ctx.font = `17px ${FONT}`;
+            const tw = ctx.measureText(label).width + 20;
+            px -= tw;
+
+            ctx.fillStyle = "rgba(255, 209, 102, 0.18)";
+            rr(px, 10, tw, 22, 8);
+            ctx.fill();
+            ctx.strokeStyle = "#ffd166";
+            rr(px, 10, tw, 22, 8);
+            ctx.stroke();
+
+            ctx.fillStyle = "#ffd166";
+            ctx.textAlign = "left";
+            ctx.fillText(label, px + 10, 26);
+        }
+
+        ctx.textAlign = "left";
+    }
+
+    function panel(title, titleColor, lines, panelH = 112) {
+        ctx.fillStyle = "rgba(5, 5, 10, 0.72)";
+        ctx.fillRect(0, 0, W, H);
+
+        const pw = 410;
+        const px = (W - pw) / 2;
+        const py = (H - panelH) / 2 - 6;
+
+        ctx.fillStyle = "rgba(20, 14, 30, 0.96)";
+        rr(px, py, pw, panelH, 14);
+        ctx.fill();
+
+        ctx.save();
+        ctx.shadowColor = titleColor;
+        ctx.shadowBlur = 14;
+        ctx.strokeStyle = titleColor;
+        ctx.lineWidth = 2;
+        rr(px, py, pw, panelH, 14);
+        ctx.stroke();
+        ctx.restore();
+
+        glowText(title, W / 2, py + 44, titleColor, 32, "center", 12);
+
+        lines.forEach((l, i) => {
+            ctx.font = `${l.size || 19}px ${FONT}`;
+            ctx.fillStyle = l.color || "#ddd";
+            ctx.textAlign = "center";
+            ctx.fillText(l.text, W / 2, py + 74 + i * 24);
+        });
+
+        ctx.textAlign = "left";
+    }
+
+    function draw() {
+        ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+        ctx.imageSmoothingEnabled = false;
+        ctx.clearRect(0, 0, W, H);
+
+        ctx.save();
+        if (shake > 0.5) {
+            ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
+        }
+
+        drawBackground();
+
+        if (score >= GOAL_SCORE - 30 || prison.x < W + 100) {
             drawPrison();
 
-            drawSprite(
-                SPRITES.grazi,
-                grazi.x,
-                grazi.y,
-                PIXEL
-            );
+            const bob = state === "freeing" || state === "kissing" ? 0 : Math.sin(tick * 0.07) * 1.5;
+            shadowAt(grazi.x + 15, 30);
+            drawSprite(SPRITES.grazi, grazi.x, grazi.y + bob, PIXEL);
+
+            if (state === "playing" || state === "freeing") {
+                glowText("♥", grazi.x + 15, grazi.y - 8 + Math.sin(tick * 0.1) * 3, "#ff4b6e", 20, "center", 8);
+            }
         }
 
+        items.forEach(drawItem);
+
         enemies.forEach((e) => {
-            drawSprite(SPRITES.mason, e.x, e.y, PIXEL);
+            shadowAt(e.x + e.w / 2, 30);
+            const bob = Math.abs(Math.sin(tick * 0.18 + e.x * 0.05)) * 2;
+            drawSprite(SPRITES.mason, e.x, e.y - bob, PIXEL);
         });
 
-        items.forEach((it) => {
-            drawSprite(SPRITES[it.type], it.x, it.y, PIXEL);
-        });
+        // Murilo
+        shadowAt(player.x + player.w / 2, player.w, GROUND_Y - (player.y + player.h));
+
+        let pSprite = SPRITES.playerA;
+        if (!player.grounded) pSprite = SPRITES.playerJump;
+        else if (state === "playing" && Math.floor(frame / 6) % 2 === 1) pSprite = SPRITES.playerB;
+
+        const rideBob = state === "playing" && player.grounded && Math.floor(frame / 6) % 2 === 1 ? 1 : 0;
 
         if (kfcTimer > 0 && frame % 6 < 3) {
             ctx.save();
             ctx.globalAlpha = 0.65;
-
-            drawSprite(
-                SPRITES.player,
-                player.x,
-                player.y,
-                player.scale
-            );
-
+            drawSprite(pSprite, player.x, player.y + rideBob, player.scale);
             ctx.restore();
         } else {
-            drawSprite(
-                SPRITES.player,
-                player.x,
-                player.y,
-                player.scale
-            );
+            drawSprite(pSprite, player.x, player.y + rideBob, player.scale);
+        }
+
+        // rastro de faíscas quando em turbo
+        if (kfcTimer > 0 && state === "playing" && frame % 3 === 0) {
+            spawnSparks(player.x + 4, GROUND_Y - 2, "#ff6b6b", 1);
         }
 
         if (state === "letter") {
@@ -717,136 +1097,62 @@
         if (state === "kissing") {
             const midX = (player.x + player.w + grazi.x) / 2;
 
-            ctx.fillStyle = "#ff85a1";
-            ctx.font = "18px 'VT323', monospace";
-            ctx.textAlign = "center";
-
-            ctx.fillText(
-                "*mwa*",
-                midX,
-                GROUND_Y - 56
-            );
-
-            ctx.textAlign = "left";
+            glowText("*mwa*", midX, GROUND_Y - 56, "#ff85a1", 20, "center", 8);
 
             kissHearts.forEach((h) => {
                 ctx.save();
-
                 ctx.globalAlpha = Math.max(0, h.alpha);
-                ctx.fillStyle = "#ff4b6e";
-                ctx.font = "22px 'VT323', monospace";
-
-                ctx.fillText(h.char, h.x, h.y);
-
+                glowText(h.char, h.x, h.y, "#ff4b6e", 24, "left", 8);
                 ctx.restore();
             });
         }
 
+        drawSparks();
+
         popups.forEach((p) => {
-            ctx.fillStyle = p.color;
-            ctx.font = "16px 'VT323', monospace";
-            ctx.fillText(p.text, p.x, p.y);
+            glowText(p.text, p.x, p.y, p.color, 18, "left", 6);
         });
 
+        ctx.restore(); // fim do shake
+
+        if (state !== "idle") drawHUD();
+
         if (state === "intro") {
-            ctx.fillStyle = "rgba(0,0,0,0.82)";
-            ctx.fillRect(
-                0,
-                0,
-                canvas.width,
-                canvas.height
-            );
-
-            ctx.fillStyle = "#ff4b6e";
-            ctx.font = "28px 'VT323', monospace";
-            ctx.textAlign = "center";
-
-            ctx.fillText(
-                "os maçons prenderam a princesa! corra!",
-                canvas.width / 2,
-                108
-            );
-
-            ctx.fillStyle = "#ffd166";
-            ctx.font = "19px 'VT323', monospace";
-
-            ctx.fillText(
-                "toque ou aperte espaço pra começar",
-                canvas.width / 2,
-                140
-            );
-
-            ctx.textAlign = "left";
+            panel("RESGATE A PRINCESA!", "#ff4b6e", [
+                { text: "os maçons prenderam a princesa! corra!", size: 21, color: "#fff" },
+                { text: "toque ou aperte espaço pra começar", size: 18, color: "#ffd166" }
+            ]);
         }
 
         if (state === "gameover") {
-            ctx.fillStyle = "rgba(0,0,0,0.78)";
-            ctx.fillRect(
-                0,
-                0,
-                canvas.width,
-                canvas.height
-            );
-
-            ctx.fillStyle = "#ff4b6e";
-            ctx.font = "30px 'VT323', monospace";
-            ctx.textAlign = "center";
-
-            ctx.fillText(
-                "OS MAÇONS TE PEGARAM!",
-                canvas.width / 2,
-                102
-            );
-
-            ctx.fillStyle = "#fff";
-            ctx.font = "20px 'VT323', monospace";
-
-            ctx.fillText(
-                "toque ou aperte espaço pra tentar de novo",
-                canvas.width / 2,
-                136
-            );
-
-            ctx.textAlign = "left";
+            panel("OS MAÇONS TE PEGARAM!", "#ff4b6e", [
+                { text: `você chegou em ${score} / ${GOAL_SCORE} pontos`, size: 21, color: "#fff" },
+                { text: "toque ou aperte espaço pra tentar de novo", size: 18, color: "#ffd166" }
+            ]);
         }
 
         if (state === "won") {
-            ctx.fillStyle = "rgba(0,0,0,0.84)";
-            ctx.fillRect(
-                0,
-                0,
-                canvas.width,
-                canvas.height
-            );
-
-            ctx.fillStyle = "#ffd166";
-            ctx.font = "34px 'VT323', monospace";
-            ctx.textAlign = "center";
-
-            ctx.fillText(
-                "obaaa vc ganhou!!!",
-                canvas.width / 2,
-                106
-            );
-
-            ctx.fillStyle = "#aaa";
-            ctx.font = "17px 'VT323', monospace";
-
-            ctx.fillText(
-                "(toque ou espaço pra jogar de novo)",
-                canvas.width / 2,
-                142
-            );
-
-            ctx.textAlign = "left";
+            panel("obaaa vc ganhou!!!", "#ffd166", [
+                { text: "a princesa está a salvo ♥", size: 21, color: "#fff" },
+                { text: "(toque ou espaço pra jogar de novo)", size: 17, color: "#aaa" }
+            ]);
         }
     }
 
     function loop() {
+        tick++;
+
         if (state === "intro") updateIntro();
         else if (state === "playing") updatePlaying();
         else if (state === "freeing") updateFreeing();
         else if (state === "kissing") updateKissing();
+        else curSpeed = 0;
+
+        // o cenário só rola quando o jogo está correndo
+        scroll += curSpeed;
+
+        updateSparks();
+        if (shake > 0) shake *= 0.88;
 
         draw();
 
@@ -857,6 +1163,11 @@
         modal.style.display = "flex";
 
         resetGame();
+
+        // garante que a fonte pixelada esteja carregada antes de desenhar texto
+        if (document.fonts && document.fonts.load) {
+            document.fonts.load(`20px ${FONT}`).catch(() => {});
+        }
 
         if (!animId) {
             loop();
@@ -884,7 +1195,7 @@
     window.addEventListener("keydown", (e) => {
         if (modal.style.display !== "flex") return;
 
-        if (e.code === "Space" || e.code === "ArrowUp") {
+        if (e.code === "Space" || e.code === "ArrowUp" || e.code === "KeyW") {
             e.preventDefault();
             jump();
         }
