@@ -12,10 +12,10 @@
     //  DIFICULDADE — mexa aqui pra ajustar o jogo à vontade
     // =====================================================
     const DIFF = {
-        goal: 700,          // pontos pra chegar na Grazi (original: 500)
+        goal: 1000,          // pontos pra chegar na Grazi (original: 500)
         startSpeed: 5.8,    // velocidade inicial (original: 4.5)
         maxSpeed: 10,       // velocidade máxima (original: 7.4)
-        speedRamp: 150,     // menor = acelera mais rápido (original: 245)
+        speedRamp: 110,     // menor = acelera mais rápido (original: 245)
         enemyEvery: 52,     // frames entre tentativas de spawn de maçom (original: 78)
         enemySkip: 0.02,    // chance de pular um spawn (original: 0.10)
         pairChance: 0.40,   // chance de vir um segundo maçom colado
@@ -27,7 +27,7 @@
         invuln: 60,         // frames de invencibilidade depois de levar dano
         gravity: 0.78,      // maior = pulo mais curto (original: 0.68)
         jump: -11.6,        // pulo normal (original: -11.6)
-        superJump: -14.2,   // pulo com maracujá (original: -14.2)
+        maracujaTime: 480,  // duração do efeito do maracujá em frames (~8s)
         hitPad: 3,          // folga na hitbox do jogador (original: 5)
         turboMult: 1.4      // multiplicador de velocidade do KFC (original: 1.3)
     };
@@ -99,9 +99,9 @@
     const SPRITES = {
         // Murilo: camiseta roxa listrada de gola + jeans. A prancha é desenhada à parte pra poder fazer manobras.
         playerA: MURILO_HEAD.concat([
-            "..eBeBeBeB..",
-            ".eBeBeBeBeB.",
-            "s" + "eBeBeBeBeB" + "s",
+            "..eeeeeeee..",
+            ".BBBBBBBBBB.",
+            "s" + "eeeeeeeeee" + "s",
             "..JJJJJJJJ..",
             "..JJJ..JJJ..",
             "..kkk..kkk.."
@@ -267,6 +267,7 @@
     let waitingLetterClose = false;
     let lives = DIFF.lives;
     let hurtTimer = 0;
+    let maracujaTimer = 0;  // frames restantes do pulo duplo
     let popups = [];
     let kissHearts = [];
     let sparks = [];
@@ -280,11 +281,11 @@
         vy: 0,
         gravity: DIFF.gravity,
         baseJump: DIFF.jump,
-        superJump: DIFF.superJump,
         big: false,
         grounded: true,
         trick: null,   // ollie | kickflip | shuvit (só enquanto está no ar)
         air: 0,        // frames desde que saiu do chão
+        doubleUsed: false, // já usou o pulo duplo do maracujá neste pulo?
         airTotal: 34   // duração estimada do pulo, pra sincronizar a manobra
     };
 
@@ -478,6 +479,8 @@
         waitingLetterClose = false;
         lives = DIFF.lives;
         hurtTimer = 0;
+        maracujaTimer = 0;
+        player.doubleUsed = false;
         enemies = [];
         items = [];
         popups = [];
@@ -528,7 +531,7 @@
         }
 
         if (state === "playing" && player.grounded) {
-            player.vy = player.big ? player.superJump : player.baseJump;
+            player.vy = player.baseJump;
             player.grounded = false;
             spawnSparks(player.x + player.w / 2, GROUND_Y, "#8d99ae", 4);
 
@@ -543,6 +546,15 @@
             } else if (player.trick === "shuvit") {
                 addPopup("SHUV-IT!", player.x - 6, player.y - 8, "#ff85a1");
             }
+        } else if (state === "playing" && maracujaTimer > 0 && !player.doubleUsed) {
+            // PULO DUPLO (efeito do maracujá): impulso extra no ar
+            player.doubleUsed = true;
+            player.vy = player.baseJump * 0.92;
+            player.air = 0;
+            player.airTotal = Math.max(20, (2 * Math.abs(player.vy)) / player.gravity);
+            player.trick = Math.random() > 0.5 ? "kickflip" : "shuvit";
+            spawnSparks(player.x + player.w / 2, player.y + player.h, "#ffd166", 10);
+            addPopup("PULO DUPLO!", player.x - 10, player.y - 8, "#ffd166");
         }
     }
 
@@ -670,6 +682,7 @@
 
         if (kfcTimer > 0) kfcTimer--;
         if (hurtTimer > 0) hurtTimer--;
+        if (maracujaTimer > 0) maracujaTimer--;
 
         const speedMult = kfcTimer > 0 ? DIFF.turboMult : 1;
         const speed = baseSpeed * speedMult;
@@ -704,9 +717,7 @@
                     player.x = Math.min(stopX, player.x + 5);
                 } else {
                     // Encerra o efeito do maracujá no reencontro.
-                    if (player.big) {
-                        applyPlayerSize(false);
-                    }
+                    maracujaTimer = 0;
 
                     // Recalcula a posição usando o tamanho normal.
                     player.x = grazi.x - player.w - 22;
@@ -745,6 +756,7 @@
             player.grounded = true;
             player.trick = null;
             player.air = 0;
+            player.doubleUsed = false;
         }
 
         const pad = DIFF.hitPad;
@@ -780,23 +792,6 @@
 
                 } else if (hurtTimer > 0) {
                     // invencível logo depois de levar dano: atravessa o maçom
-                    continue;
-
-                } else if (player.big) {
-                    enemies.splice(i, 1);
-
-                    applyPlayerSize(false);
-                    kfcTimer = 50;
-                    shake = 6;
-                    spawnSparks(player.x + player.w / 2, player.y + player.h / 2, "#ffd166", 14);
-
-                    addPopup(
-                        "ENCOLHEU!",
-                        player.x,
-                        player.y - 12,
-                        "#ffd166"
-                    );
-
                     continue;
 
                 } else {
@@ -836,7 +831,8 @@
                 items.splice(i, 1);
 
                 if (it.type === "maracuja") {
-                    applyPlayerSize(true);
+                    maracujaTimer = DIFF.maracujaTime;
+                    player.doubleUsed = false;
 
                     if (score < GOAL_SCORE) {
                         score = Math.min(GOAL_SCORE, score + 50);
@@ -844,7 +840,7 @@
 
                     spawnSparks(it.x + 12, it.y + 12, "#ffd166", 14);
                     addPopup(
-                        "SUCO DE MARACUJÁ! +PULO",
+                        "MARACUJÁ! PULO DUPLO",
                         player.x,
                         player.y - 14,
                         "#ffd166"
@@ -1071,8 +1067,8 @@
             px -= 8;
         }
 
-        if (player.big) {
-            const label = "MARACUJÁ";
+        if (maracujaTimer > 0) {
+            const label = "PULO DUPLO";
             ctx.font = `17px ${FONT}`;
             const tw = ctx.measureText(label).width + 20;
             px -= tw;
@@ -1087,6 +1083,9 @@
             ctx.fillStyle = "#ffd166";
             ctx.textAlign = "left";
             ctx.fillText(label, px + 10, 26);
+
+            // barrinha de tempo
+            ctx.fillRect(px + 6, 29, Math.max(0, (tw - 12) * Math.min(1, maracujaTimer / DIFF.maracujaTime)), 2);
         }
 
         ctx.textAlign = "left";
@@ -1210,6 +1209,19 @@
         if (Math.abs(sx) < 0.1) sx = sx < 0 ? -0.1 : 0.1;
         if (Math.abs(sy) < 0.1) sy = sy < 0 ? -0.1 : 0.1;
 
+        // aura dourada do maracujá (pisca quando está acabando; fica fraca depois de usar o pulo duplo)
+        if (maracujaTimer > 0 && (maracujaTimer > 90 || frame % 8 < 4)) {
+            const cx = player.x + player.w / 2;
+            const cy = player.y + player.h / 2;
+            const pulse = 0.34 + 0.12 * Math.sin(tick * 0.15);
+            const a = player.doubleUsed ? pulse * 0.4 : pulse;
+            const g = ctx.createRadialGradient(cx, cy, 6, cx, cy, 46);
+            g.addColorStop(0, `rgba(255, 209, 102, ${a})`);
+            g.addColorStop(1, "rgba(255, 209, 102, 0)");
+            ctx.fillStyle = g;
+            ctx.fillRect(cx - 50, cy - 50, 100, 100);
+        }
+
         const render = () => {
             drawSprite(body, player.x, player.y + (stepB ? 1 : 0), s);
             drawBoard(
@@ -1285,7 +1297,7 @@
         if (state === "kissing") {
             const midX = (player.x + player.w + grazi.x) / 2;
 
-            glowText("*mwa*", midX, GROUND_Y - 56, "#ff85a1", 20, "center", 8);
+            glowText("*mwahh*", midX, GROUND_Y - 56, "#ff85a1", 20, "center", 8);
 
             kissHearts.forEach((h) => {
                 ctx.save();
