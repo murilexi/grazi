@@ -1,6 +1,6 @@
 // === CONFIGURAÇÕES FÁCEIS DE MUDAR ===
 // Foto que aparece no cheat code "murilo" (sem extensão; o código tenta .jpeg, .jpg, .png, .webp...)
-const FOTO_MURILO_BASE = "img/foto_do_murilo";
+const FOTO_MURILO_BASE = "img/murilo.jpeg";
 const FOTO_GRAZI = "img/8.jpeg";
 
 // Mosaico do cheat code "euteamo" (digitar "euteamo" no PC ou tocar 10x no texto no celular)
