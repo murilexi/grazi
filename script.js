@@ -288,7 +288,7 @@ function iniciarHackEApagao(nomeAlvo) {
 
     const audioId = isGrazi ? "musicaFundo" : "musicaFundo2";
     const textoTerminalFinal = isGrazi ? "> STATUS: AMOR DA MINHA VIDA. ♡" : "> APRESENTANDO O TONHO:";
-    const textoDestaqueFinal = isGrazi ? "só tenho olhos pra você." : "será que você me ama?";
+    const textoDestaqueFinal = isGrazi ? "só tenho olhos pra você." : "marido da grazi, 2026";
 
     // Lista de caminhos a tentar (o primeiro que existir vence)
     const caminhosFoto = isGrazi
