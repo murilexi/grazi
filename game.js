@@ -12,23 +12,24 @@
     //  DIFICULDADE — mexa aqui pra ajustar o jogo à vontade
     // =====================================================
     const DIFF = {
-        goal: 600,          // pontos pra chegar na Grazi (original: 500)
-        startSpeed: 5.2,    // velocidade inicial (original: 4.5)
-        maxSpeed: 8.8,      // velocidade máxima (original: 7.4)
-        speedRamp: 190,     // menor = acelera mais rápido (original: 245)
-        enemyEvery: 62,     // frames entre tentativas de spawn de maçom (original: 78)
-        enemySkip: 0.04,    // chance de pular um spawn (original: 0.10)
-        pairChance: 0.28,   // chance de vir um segundo maçom colado (novo)
-        minGap: 120,        // espaço mínimo entre maçons (novo)
-        itemEvery: 150,     // frames entre itens (original: 120)
-        itemSkip: 0.30,     // chance de pular um item (original: 0.20)
+        goal: 700,          // pontos pra chegar na Grazi (original: 500)
+        startSpeed: 5.8,    // velocidade inicial (original: 4.5)
+        maxSpeed: 10,       // velocidade máxima (original: 7.4)
+        speedRamp: 150,     // menor = acelera mais rápido (original: 245)
+        enemyEvery: 52,     // frames entre tentativas de spawn de maçom (original: 78)
+        enemySkip: 0.02,    // chance de pular um spawn (original: 0.10)
+        pairChance: 0.40,   // chance de vir um segundo maçom colado
+        tripleChance: 0.35, // chance (dentro do par) de vir um terceiro
+        minGap: 105,        // espaço mínimo entre grupos de maçons
+        itemEvery: 180,     // frames entre itens (original: 120)
+        itemSkip: 0.40,     // chance de pular um item (original: 0.20)
         lives: 1,           // vidas (1 = encostou, perdeu)
         invuln: 60,         // frames de invencibilidade depois de levar dano
-        gravity: 0.72,      // maior = pulo mais curto (original: 0.68)
+        gravity: 0.78,      // maior = pulo mais curto (original: 0.68)
         jump: -11.6,        // pulo normal (original: -11.6)
         superJump: -14.2,   // pulo com maracujá (original: -14.2)
-        hitPad: 4,          // folga na hitbox do jogador (original: 5)
-        turboMult: 1.35     // multiplicador de velocidade do KFC (original: 1.3)
+        hitPad: 3,          // folga na hitbox do jogador (original: 5)
+        turboMult: 1.4      // multiplicador de velocidade do KFC (original: 1.3)
     };
 
     // Tamanho lógico do jogo (o canvas real é maior em telas retina pra ficar nítido)
@@ -45,7 +46,7 @@
     const BODY_ROWS = 14;     // altura do corpo (sem a prancha)
     const BOARD_UNITS = 2.4;  // altura extra da prancha + rodas
     const GRAZI_SCALE = 2;    // a Grazi usa pixels menores (mais detalhe)
-    const GRAZI_H = 40;       // 20 linhas x 2px
+    const GRAZI_H = 42;       // 21 linhas x 2px
 
     const PALETTE = {
         k: "#14141c",
@@ -90,8 +91,8 @@
         "hhlhhhhhlhhh",
         "hhhssssssshh",
         ".hssksssksh.",
-        "..sszzzzss..",
-        "...szzzzs...",
+        "..ssssssss..",
+        "...sszzss...",
         "...WssssW..."
     ];
 
@@ -168,11 +169,12 @@
             "...HHHHllHHHH...",
             "..HHHHHHHHHHHH..",
             "..HHHSSSSSSHHH..",
-            "..HHSkSSSSkSHH..",
-            "..HHSkSSSSkSHH..",
-            "..HHSpSSSSpSHH..",
-            "..HHSSrwwrSSHH..",
-            ".HHHw.SSSS.wHHH.",
+            "..HHSHSSSSHSHH..",
+            "..HHSwkSSkwSHH..",
+            "..HHSwkSSkwSHH..",
+            "..HHSpSddSpSHH..",
+            "..HHSrwwwwrSHH..",
+            "...HbSSSSSSbH...",
             ".HHHPPSbbSPPHHH.",
             ".HHHPPPbbPPPHHH.",
             ".HHPPPPPPPPPPHH.",
@@ -558,6 +560,10 @@
             // às vezes vem um segundo maçom logo atrás (dá pra pular os dois num pulo só)
             if (Math.random() < DIFF.pairChance) {
                 enemies.push({ x: W + 20 + 40, y: GROUND_Y - 36, w: 33, h: 36 });
+
+                if (Math.random() < DIFF.tripleChance) {
+                    enemies.push({ x: W + 20 + 80, y: GROUND_Y - 36, w: 33, h: 36 });
+                }
             }
         }
 
