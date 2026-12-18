@@ -1097,7 +1097,7 @@
         if (state === "kissing") {
             const midX = (player.x + player.w + grazi.x) / 2;
 
-            glowText("*mwa*", midX, GROUND_Y - 56, "#ff85a1", 20, "center", 8);
+            glowText("*mwahh*", midX, GROUND_Y - 56, "#ff85a1", 20, "center", 8);
 
             kissHearts.forEach((h) => {
                 ctx.save();
