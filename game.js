@@ -8,6 +8,29 @@
     const letterModal = document.getElementById("letterModal");
     const closeLetterBtn = document.getElementById("closeLetter");
 
+    // =====================================================
+    //  DIFICULDADE — mexa aqui pra ajustar o jogo à vontade
+    // =====================================================
+    const DIFF = {
+        goal: 600,          // pontos pra chegar na Grazi (original: 500)
+        startSpeed: 5.2,    // velocidade inicial (original: 4.5)
+        maxSpeed: 8.8,      // velocidade máxima (original: 7.4)
+        speedRamp: 190,     // menor = acelera mais rápido (original: 245)
+        enemyEvery: 62,     // frames entre tentativas de spawn de maçom (original: 78)
+        enemySkip: 0.04,    // chance de pular um spawn (original: 0.10)
+        pairChance: 0.28,   // chance de vir um segundo maçom colado (novo)
+        minGap: 120,        // espaço mínimo entre maçons (novo)
+        itemEvery: 150,     // frames entre itens (original: 120)
+        itemSkip: 0.30,     // chance de pular um item (original: 0.20)
+        lives: 1,           // vidas (1 = encostou, perdeu)
+        invuln: 60,         // frames de invencibilidade depois de levar dano
+        gravity: 0.72,      // maior = pulo mais curto (original: 0.68)
+        jump: -11.6,        // pulo normal (original: -11.6)
+        superJump: -14.2,   // pulo com maracujá (original: -14.2)
+        hitPad: 4,          // folga na hitbox do jogador (original: 5)
+        turboMult: 1.35     // multiplicador de velocidade do KFC (original: 1.3)
+    };
+
     // Tamanho lógico do jogo (o canvas real é maior em telas retina pra ficar nítido)
     const W = 560;
     const H = 240;
@@ -27,9 +50,9 @@
     const PALETTE = {
         k: "#14141c",
         w: "#f4f4f8",
-        s: "#e0ac69",
+        s: "#d9a273", // pele do Murilo
         d: "#b57c46",
-        h: "#1c1614",
+        h: "#1c1614", // cabelo do Murilo (cacheado, castanho bem escuro)
         c: "#24242c",
         g: "#3a4f41",
         r: "#ff4b6e",
@@ -43,52 +66,59 @@
         q: "#fff0a6",
         v: "#ff5d73",
         m: "#754c24",
-        j: "#34527a", // jaqueta jeans
-        l: "#7a4a2a", // brilho do cabelo
+        j: "#34527a",
+        l: "#5a3a26", // brilho dos cachos
         f: "#2a2a44", // manto dos maçons
         x: "#07070b", // sombra do capuz
         i: "#b8860b", // corda / cinto dourado
-        H: "#5a3420", // cabelo castanho da Grazi
-        z: "#3a2616", // barba
-        u: "#d9647f"  // sombra do vestido
+        H: "#2e1d1c", // cabelo longo e ondulado da Grazi
+        z: "#3a2616", // barba / cavanhaque
+        u: "#d9647f", // sombra do vestido
+        e: "#8a5ccf", // camiseta roxa do Murilo
+        B: "#4f7fe0", // listrinhas azuis da camiseta
+        W: "#cdb8f0", // gola da camiseta
+        J: "#3d5a8a", // calça jeans
+        S: "#e8b890", // pele da Grazi
+        P: "#d8a2d6", // blusa lilás
+        Q: "#b27bb0"  // sombra da blusa
     };
 
-    // Cabeça + pescoço do Murilo (cabelo cacheado, cavanhaque, camiseta branca)
+    // Cabeça + pescoço do Murilo: cabelo cacheado volumoso, cavanhaque, bigode fino
     const MURILO_HEAD = [
-        "..hhlhhlhh..",
-        ".hhhhhhhhhh.",
-        ".hhlhhhhlhh.",
-        ".hhsssssshh.",
-        ".hssksskssh.",
+        ".hh.hlhh.hh.",
+        "hhhhhlhhhhhh",
+        "hhlhhhhhlhhh",
+        "hhhssssssshh",
+        ".hssksssksh.",
         "..sszzzzss..",
-        "...sszzss...",
-        "....jwwj...."
+        "...szzzzs...",
+        "...WssssW..."
     ];
 
     const SPRITES = {
-        // Murilo: corpo sem skate (a prancha é desenhada à parte pra poder fazer manobras)
+        // Murilo: camiseta roxa listrada de gola + jeans. A prancha é desenhada à parte pra poder fazer manobras.
         playerA: MURILO_HEAD.concat([
-            "..jjjwwjjj..",
-            ".jjjjwwjjjj.",
-            ".sjjjjjjjjs.",
-            "..nnnnnnnn..",
-            "..nnn..nnn..",
+            "..eBeBeBeB..",
+            ".eBeBeBeBeB.",
+            "s" + "eBeBeBeBeB" + "s",
+            "..JJJJJJJJ..",
+            "..JJJ..JJJ..",
             "..kkk..kkk.."
         ]),
         playerB: MURILO_HEAD.concat([
-            "..jjjwwjjj..",
-            "sjjjjwwjjjj.",
-            ".jjjjjjjjjjs",
-            "..nnnnnnnn..",
-            "...nn..nn...",
+            "..eBeBeBeB..",
+            "seBeBeBeBeB.",
+            ".eBeBeBeBeBs",
+            "..JJJJJJJJ..",
+            "...JJ..JJ...",
             "...kk..kk..."
         ]),
         playerJump: MURILO_HEAD.concat([
-            "sjjjjwwjjjjs",
-            "..jjjwwjjj..",
-            "...jjjjjjj..",
-            "..nnnnnnnn..",
-            ".nnn....nnn.",
+            "s" + "eBeBeBeBeB" + "s",
+            "..eBeBeBeB..",
+            "...eBeBeB...",
+            "..JJJJJJJJ..",
+            ".JJJ....JJJ.",
             ".kkk....kkk."
         ]),
 
@@ -130,27 +160,28 @@
             ".kkkkkk."
         ],
 
-        // Grazi: sprite 16x20 (pixels menores). Olhos afastados, bochechas, cabelo longo, coroa e vestido com renda.
+        // Grazi: sprite 16x20. Cabelo longo ondulado com risca no meio, sorrisão,
+        // brinco, colar com pingente, blusa lilás de manga bufante e coroa de princesa.
         grazi: [
             "....y..yy..y....",
             "....yyryyryy....",
             "...HHHHllHHHH...",
             "..HHHHHHHHHHHH..",
-            "..HHHHHsssssHH..",
-            "..HHskssssksHH..",
-            "..HHskssssksHH..",
-            "..HHspssssspHH..",
-            "..HHsssrrsssHH..",
-            ".HHHH.ssss.HHHH.",
-            ".HHHppwwwwppHHH.",
-            ".HHHppppppppHHH.",
-            ".HHHppuuuuppHHH.",
-            "..HHppppppppHH..",
+            "..HHHSSSSSSHHH..",
+            "..HHSkSSSSkSHH..",
+            "..HHSkSSSSkSHH..",
+            "..HHSpSSSSpSHH..",
+            "..HHSSrwwrSSHH..",
+            ".HHHw.SSSS.wHHH.",
+            ".HHHPPSbbSPPHHH.",
+            ".HHHPPPbbPPPHHH.",
+            ".HHPPPPPPPPPPHH.",
+            "..HPPPQQQQPPPH..",
             "...pppppppppp...",
             "..pppuuuuuuppp..",
             ".pppppuuuuppppp.",
             "pwpwpwpwpwpwpwpw",
-            "....ss....ss....",
+            "....SS....SS....",
             "...rrr....rrr..."
         ],
 
@@ -217,7 +248,7 @@
 
     // ---------- constantes e estado ----------
     const GROUND_Y = 196;
-    const GOAL_SCORE = 500;
+    const GOAL_SCORE = DIFF.goal;
 
     let animId = null;
     // idle | intro | playing | freeing | letter | kissing | won | gameover
@@ -228,11 +259,13 @@
     let scroll = 0;        // deslocamento do cenário
     let curSpeed = 0;
     let shake = 0;
-    let baseSpeed = 4.5;
+    let baseSpeed = DIFF.startSpeed;
     let kfcTimer = 0;
     let phaseTimer = 0;
     let letterOpenedAt = 0;
     let waitingLetterClose = false;
+    let lives = DIFF.lives;
+    let hurtTimer = 0;
     let popups = [];
     let kissHearts = [];
     let sparks = [];
@@ -244,9 +277,9 @@
         h: 49,
         scale: PIXEL,
         vy: 0,
-        gravity: 0.68,
-        baseJump: -11.6,
-        superJump: -14.2,
+        gravity: DIFF.gravity,
+        baseJump: DIFF.jump,
+        superJump: DIFF.superJump,
         big: false,
         grounded: true,
         trick: null,   // ollie | kickflip | shuvit (só enquanto está no ar)
@@ -437,11 +470,13 @@
         frame = 0;
         scroll = 0;
         shake = 0;
-        baseSpeed = 4.5;
+        baseSpeed = DIFF.startSpeed;
         kfcTimer = 0;
         phaseTimer = 0;
         letterOpenedAt = 0;
         waitingLetterClose = false;
+        lives = DIFF.lives;
+        hurtTimer = 0;
         enemies = [];
         items = [];
         popups = [];
@@ -513,17 +548,20 @@
     function spawnEntities() {
         if (score >= GOAL_SCORE - 30) return;
 
-        // Inimigos surgem um pouco mais frequentemente.
-        if (frame % 78 === 0 && Math.random() > 0.10) {
-            enemies.push({
-                x: W + 20,
-                y: GROUND_Y - 36,
-                w: 33,
-                h: 36
-            });
+        // Mantém um espaço mínimo entre os maçons
+        const lastEnemy = enemies[enemies.length - 1];
+        const roomForEnemy = !lastEnemy || lastEnemy.x < W - DIFF.minGap;
+
+        if (frame % DIFF.enemyEvery === 0 && roomForEnemy && Math.random() > DIFF.enemySkip) {
+            enemies.push({ x: W + 20, y: GROUND_Y - 36, w: 33, h: 36 });
+
+            // às vezes vem um segundo maçom logo atrás (dá pra pular os dois num pulo só)
+            if (Math.random() < DIFF.pairChance) {
+                enemies.push({ x: W + 20 + 40, y: GROUND_Y - 36, w: 33, h: 36 });
+            }
         }
 
-        if (frame % 120 === 0 && Math.random() > 0.2) {
+        if (frame % DIFF.itemEvery === 0 && Math.random() > DIFF.itemSkip) {
             const type = Math.random() > 0.45 ? "maracuja" : "kfc";
 
             items.push({
@@ -626,8 +664,9 @@
         frame++;
 
         if (kfcTimer > 0) kfcTimer--;
+        if (hurtTimer > 0) hurtTimer--;
 
-        const speedMult = kfcTimer > 0 ? 1.3 : 1;
+        const speedMult = kfcTimer > 0 ? DIFF.turboMult : 1;
         const speed = baseSpeed * speedMult;
         curSpeed = speed;
 
@@ -636,7 +675,7 @@
                 score = Math.min(GOAL_SCORE, score + 1);
 
                 // Aumento sutil da velocidade conforme a pontuação.
-                baseSpeed = Math.min(7.4, 4.5 + score / 245);
+                baseSpeed = Math.min(DIFF.maxSpeed, DIFF.startSpeed + score / DIFF.speedRamp);
             }
 
             spawnEntities();
@@ -703,16 +742,18 @@
             player.air = 0;
         }
 
+        const pad = DIFF.hitPad;
+
         for (let i = enemies.length - 1; i >= 0; i--) {
             const e = enemies[i];
 
             e.x -= speed;
 
             const hit =
-                player.x + 5 < e.x + e.w - 4 &&
-                player.x + player.w - 5 > e.x + 4 &&
+                player.x + pad < e.x + e.w - 5 &&
+                player.x + player.w - pad > e.x + 5 &&
                 player.y < e.y + e.h &&
-                player.y + player.h > e.y + 4;
+                player.y + player.h > e.y + 6;
 
             if (hit) {
                 const stomped =
@@ -730,6 +771,10 @@
 
                     spawnSparks(e.x + e.w / 2, e.y + e.h / 2, "#ffd166", 12);
                     addPopup("+50", e.x, e.y - 10, "#ffd166");
+                    continue;
+
+                } else if (hurtTimer > 0) {
+                    // invencível logo depois de levar dano: atravessa o maçom
                     continue;
 
                 } else if (player.big) {
@@ -750,8 +795,19 @@
                     continue;
 
                 } else {
-                    die();
-                    return;
+                    lives--;
+
+                    if (lives <= 0) {
+                        die();
+                        return;
+                    }
+
+                    enemies.splice(i, 1);
+                    hurtTimer = DIFF.invuln;
+                    shake = 8;
+                    spawnSparks(player.x + player.w / 2, player.y + player.h / 2, "#ff4b6e", 14);
+                    addPopup("AI! -1 ♥", player.x, player.y - 12, "#ff4b6e");
+                    continue;
                 }
             }
 
@@ -980,7 +1036,8 @@
             ctx.fill();
         }
 
-        glowText("♥", bx + bw + 14, by + 13, "#ff4b6e", 22, "left", 10);
+        // vidas
+        glowText("♥".repeat(Math.max(0, lives)), bx + bw + 14, by + 13, "#ff4b6e", 22, "left", 10);
         glowText(`${score}/${GOAL_SCORE}`, bx + bw / 2, by + 12, "#ffffff", 17, "center", 0);
 
         // power-ups ativos (canto direito)
@@ -1157,9 +1214,11 @@
             );
         };
 
-        if (kfcTimer > 0 && frame % 6 < 3) {
+        const ghost = (kfcTimer > 0 || hurtTimer > 0) && frame % 6 < 3;
+
+        if (ghost) {
             ctx.save();
-            ctx.globalAlpha = 0.65;
+            ctx.globalAlpha = hurtTimer > 0 ? 0.4 : 0.65;
             render();
             ctx.restore();
         } else {
