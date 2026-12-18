@@ -46,7 +46,7 @@
     const BODY_ROWS = 14;     // altura do corpo (sem a prancha)
     const BOARD_UNITS = 2.4;  // altura extra da prancha + rodas
     const GRAZI_SCALE = 2;    // a Grazi usa pixels menores (mais detalhe)
-    const GRAZI_H = 42;       // 21 linhas x 2px
+    const GRAZI_H = 40;       // 20 linhas x 2px
 
     const PALETTE = {
         k: "#14141c",
@@ -168,22 +168,21 @@
             "....yyryyryy....",
             "...HHHHllHHHH...",
             "..HHHHHHHHHHHH..",
-            "..HHHSSSSSSHHH..",
-            "..HHSHSSSSHSHH..",
-            "..HHSwkSSkwSHH..",
-            "..HHSwkSSkwSHH..",
-            "..HHSpSddSpSHH..",
-            "..HHSrwwwwrSHH..",
-            "...HbSSSSSSbH...",
-            ".HHHPPSbbSPPHHH.",
-            ".HHHPPPbbPPPHHH.",
-            ".HHPPPPPPPPPPHH.",
-            "..HPPPQQQQPPPH..",
+            "..HHHHHsssssHH..",
+            "..HHskssssksHH..",
+            "..HHskssssksHH..",
+            "..HHspssssspHH..",
+            "..HHsssrrsssHH..",
+            ".HHHH.ssss.HHHH.",
+            ".HHHppwwwwppHHH.",
+            ".HHHppppppppHHH.",
+            ".HHHppuuuuppHHH.",
+            "..HHppppppppHH..",
             "...pppppppppp...",
             "..pppuuuuuuppp..",
             ".pppppuuuuppppp.",
             "pwpwpwpwpwpwpwpw",
-            "....SS....SS....",
+            "....ss....ss....",
             "...rrr....rrr..."
         ],
 
