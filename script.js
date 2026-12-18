@@ -1,11 +1,16 @@
 // === CONFIGURAÇÕES FÁCEIS DE MUDAR ===
 // Foto que aparece no cheat code "murilo" (sem extensão; o código tenta .jpeg, .jpg, .png, .webp...)
-const FOTO_MURILO_BASE = "img/murilo.jpeg";
+const FOTO_MURILO_BASE = "img/murilo";
 const FOTO_GRAZI = "img/8.jpeg";
 
 // Mosaico do cheat code "euteamo" (digitar "euteamo" no PC ou tocar 10x no texto no celular)
-const MOSAICO_IMG = "img/mosaico.jpeg"; // imagem do mosaico (coloque o arquivo nessa pasta)
-const MOSAICO_LINK = "";                // opcional: link do mosaico online (deixe "" se não tiver)
+// Dados do embed do Picture Mosaics (o <script src=".../mosaicEmbed.js"> já está no index.html)
+const MOSAICO_EMBED = {
+    element: "pictureMosaicsEmbed",
+    uid: "M1484961",
+    pid: "p0",
+    stor: "s7/v136"
+};
 
 // === VARIÁVEIS GLOBAIS ===
 const photos = [
@@ -215,38 +220,44 @@ function iniciarMosaicoAmor() {
 
     const titulo = document.createElement("h2");
     titulo.textContent = "feito com todas as nossas fotinhas ♡";
-    overlay.appendChild(titulo);
 
-    const img = document.createElement("img");
-    img.alt = "Mosaico de fotos";
-    overlay.appendChild(img);
+    // O Pmframe procura esse elemento pelo id, então ele precisa estar no DOM antes do init()
+    const embed = document.createElement("div");
+    embed.id = MOSAICO_EMBED.element;
+    embed.className = "mosaico-embed";
 
-    carregarImagemComFallback(
-        img,
-        [MOSAICO_IMG, ...caminhosComExtensoes(MOSAICO_IMG.replace(/\.[a-z]+$/i, ""))],
-        (tentadas) => {
-            const erro = document.createElement("div");
-            erro.className = "mosaico-erro";
-            erro.textContent = "não achei a imagem do mosaico. coloque o arquivo em " + MOSAICO_IMG +
-                (MOSAICO_LINK ? " (ou use o link abaixo)" : " e/ou preencha MOSAICO_LINK no script.js");
-            img.replaceWith(erro);
-        }
-    );
-
-    if (MOSAICO_LINK) {
-        const link = document.createElement("a");
-        link.href = MOSAICO_LINK;
-        link.target = "_blank";
-        link.rel = "noopener noreferrer";
-        link.textContent = "abrir mosaico em tela cheia ↗";
-        link.addEventListener("click", (e) => e.stopPropagation());
-        overlay.appendChild(link);
-    }
+    const btnFechar = document.createElement("button");
+    btnFechar.type = "button";
+    btnFechar.className = "mosaico-fechar";
+    btnFechar.textContent = "voltar ✕";
 
     const dica = document.createElement("p");
     dica.className = "mosaico-dica";
-    dica.textContent = "(toque em qualquer lugar ou aperte Esc para voltar)";
+    dica.textContent = "(aperte Esc ou toque fora do mosaico para voltar)";
+
+    overlay.appendChild(titulo);
+    overlay.appendChild(embed);
+    overlay.appendChild(btnFechar);
     overlay.appendChild(dica);
+    document.body.appendChild(overlay);
+
+    try {
+        if (typeof Pmframe === "undefined") {
+            throw new Error("Pmframe não carregou (script mosaicEmbed.js bloqueado ou sem internet)");
+        }
+
+        const pmFrame = new Pmframe({
+            element: MOSAICO_EMBED.element,
+            uid: MOSAICO_EMBED.uid,
+            pid: MOSAICO_EMBED.pid,
+            stor: MOSAICO_EMBED.stor
+        });
+        pmFrame.init();
+    } catch (err) {
+        console.warn("[site] Erro ao abrir o mosaico:", err);
+        embed.className = "mosaico-erro";
+        embed.textContent = "não consegui carregar o mosaico agora. confere a internet e tenta de novo!";
+    }
 
     const fechar = () => {
         document.removeEventListener("keydown", aoApertarEsc);
@@ -257,10 +268,13 @@ function iniciarMosaicoAmor() {
         if (e.key === "Escape") fechar();
     };
 
-    overlay.addEventListener("click", fechar);
+    btnFechar.addEventListener("click", fechar);
+    // só fecha ao tocar no fundo (clicar dentro do mosaico não fecha, pra dar pra mexer nele)
+    overlay.addEventListener("click", (e) => {
+        if (e.target === overlay) fechar();
+    });
     document.addEventListener("keydown", aoApertarEsc);
 
-    document.body.appendChild(overlay);
     requestAnimationFrame(() => overlay.classList.add("show"));
     createHearts();
 }
@@ -279,7 +293,7 @@ function iniciarHackEApagao(nomeAlvo) {
     // Lista de caminhos a tentar (o primeiro que existir vence)
     const caminhosFoto = isGrazi
         ? [FOTO_GRAZI]
-        : caminhosComExtensoes(FOTO_MURILO_BASE);
+        : [...caminhosComExtensoes(FOTO_MURILO_BASE), ...caminhosComExtensoes("img/foto_do_murilo")];
 
     const musica = document.getElementById(audioId);
     if (musica) {

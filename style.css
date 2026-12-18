@@ -467,3 +467,38 @@ h1 {
     color: #aaa;
     text-align: center;
 }
+
+/* Embed do mosaico (Picture Mosaics) */
+.mosaico-embed {
+    width: min(94vw, 900px);
+    height: 66vh;
+    background: #0d0d14;
+    border: 1px solid #ff4b6e;
+    border-radius: 14px;
+    box-shadow: 0 0 50px rgba(255, 75, 110, 0.45);
+    overflow: hidden;
+    cursor: default;
+}
+
+.mosaico-embed iframe {
+    width: 100%;
+    height: 100%;
+    border: 0;
+}
+
+.mosaico-fechar {
+    background: none;
+    border: 1px solid #ff4b6e;
+    color: #ff4b6e;
+    padding: 4px 18px;
+    border-radius: 999px;
+    font-family: inherit;
+    font-size: 1.3rem;
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s;
+}
+
+.mosaico-fechar:hover {
+    background: #ff4b6e;
+    color: #0d0d14;
+}

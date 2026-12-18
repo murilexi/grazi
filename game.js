@@ -18,6 +18,11 @@
 
     const FONT = "'VT323', monospace";
     const PIXEL = 3;
+    const PW = 12;            // largura do corpo do Murilo (em pixels do sprite)
+    const BODY_ROWS = 14;     // altura do corpo (sem a prancha)
+    const BOARD_UNITS = 2.4;  // altura extra da prancha + rodas
+    const GRAZI_SCALE = 2;    // a Grazi usa pixels menores (mais detalhe)
+    const GRAZI_H = 40;       // 20 linhas x 2px
 
     const PALETTE = {
         k: "#14141c",
@@ -38,75 +43,69 @@
         q: "#fff0a6",
         v: "#ff5d73",
         m: "#754c24",
-        j: "#2f3a52", // jaqueta (realce)
-        l: "#7a4a2a"  // brilho do cabelo
+        j: "#34527a", // jaqueta jeans
+        l: "#7a4a2a", // brilho do cabelo
+        f: "#2a2a44", // manto dos maçons
+        x: "#07070b", // sombra do capuz
+        i: "#b8860b", // corda / cinto dourado
+        H: "#5a3420", // cabelo castanho da Grazi
+        z: "#3a2616", // barba
+        u: "#d9647f"  // sombra do vestido
     };
 
-    const SPRITES = {
-        // Murilo: cabelo cacheado, cavanhaque, jaqueta e skate (3 quadros: correndo A, correndo B, pulando)
-        playerA: [
-            "...hhhhh...",
-            "..hlhhhhh..",
-            ".hhhhhlhhh.",
-            ".hhssssshh.",
-            "..sskskss..",
-            "...sddds...",
-            "...jjjjj...",
-            "..jjjjjjj..",
-            ".jjaaaaajj.",
-            "..jjaaaajj.",
-            "..nn..nn...",
-            "..kk..kk...",
-            ".tqqqqqqqt.",
-            "..v.....v.."
-        ],
-        playerB: [
-            "...hhhhh...",
-            "..hlhhhhh..",
-            ".hhhhhlhhh.",
-            ".hhssssshh.",
-            "..sskskss..",
-            "...sddds...",
-            "...jjjjj...",
-            "..jjjjjjj..",
-            ".jjaaaaajj.",
-            "..jjaaaajj.",
-            "...nn.nn...",
-            "...kk.kk...",
-            ".tqqqqqqqt.",
-            ".v.......v."
-        ],
-        playerJump: [
-            "...hhhhh...",
-            "..hlhhhhh..",
-            ".hhhhhlhhh.",
-            ".hhssssshh.",
-            "..sskskss..",
-            "...sddds...",
-            ".j.jjjjj.j.",
-            ".jjjjjjjjj.",
-            "..jaaaaaj..",
-            "..jjaaajj..",
-            "...nn.nn...",
-            "...kk.kk...",
-            ".tqqqqqqqt.",
-            "..v.....v.."
-        ],
+    // Cabeça + pescoço do Murilo (cabelo cacheado, cavanhaque, camiseta branca)
+    const MURILO_HEAD = [
+        "..hhlhhlhh..",
+        ".hhhhhhhhhh.",
+        ".hhlhhhhlhh.",
+        ".hhsssssshh.",
+        ".hssksskssh.",
+        "..sszzzzss..",
+        "...sszzss...",
+        "....jwwj...."
+    ];
 
-        // Maçons: capuzes, túnicas e símbolo dourado.
+    const SPRITES = {
+        // Murilo: corpo sem skate (a prancha é desenhada à parte pra poder fazer manobras)
+        playerA: MURILO_HEAD.concat([
+            "..jjjwwjjj..",
+            ".jjjjwwjjjj.",
+            ".sjjjjjjjjs.",
+            "..nnnnnnnn..",
+            "..nnn..nnn..",
+            "..kkk..kkk.."
+        ]),
+        playerB: MURILO_HEAD.concat([
+            "..jjjwwjjj..",
+            "sjjjjwwjjjj.",
+            ".jjjjjjjjjjs",
+            "..nnnnnnnn..",
+            "...nn..nn...",
+            "...kk..kk..."
+        ]),
+        playerJump: MURILO_HEAD.concat([
+            "sjjjjwwjjjjs",
+            "..jjjwwjjj..",
+            "...jjjjjjj..",
+            "..nnnnnnnn..",
+            ".nnn....nnn.",
+            ".kkk....kkk."
+        ]),
+
+        // Maçons: capuz sombrio com olhos brilhando, emblema dourado, corda na cintura e luvas brancas.
         mason: [
-            "..kkkkk..",
-            ".kkkkkkk.",
-            "kkkssskkk",
-            "kkkskskkk",
-            ".kkkkkkk.",
-            "..kkykk..",
-            ".kkyqyk..",
-            "..kkykk..",
-            ".kkkkkkk.",
-            "..kk.kk..",
-            "..kk.kk..",
-            ".ww...ww."
+            "...fffff...",
+            "..fffffff..",
+            ".ffxxxxxff.",
+            ".ffxvxvxff.",
+            ".ffxxxxxff.",
+            "..ffxxxff..",
+            ".ffffyffff.",
+            ".fffyqyfff.",
+            ".iiiiiiiii.",
+            "wfffffffffw",
+            "fffffffffff",
+            ".ww.....ww."
         ],
 
         maracuja: [
@@ -131,20 +130,28 @@
             ".kkkkkk."
         ],
 
-        // Grazi: coroa dourada, cabelo castanho e vestido rosa.
+        // Grazi: sprite 16x20 (pixels menores). Olhos afastados, bochechas, cabelo longo, coroa e vestido com renda.
         grazi: [
-            "...y.y....",
-            "..yyyyyy..",
-            ".hhhhhhhh.",
-            "hhsssssshh",
-            "hhskssskhh",
-            "hhsssssshh",
-            ".hhhhhhhh.",
-            ".hh.pp.hh.",
-            "..pppppp..",
-            ".pppppppp.",
-            "..pppppp..",
-            "...ww.ww.."
+            "....y..yy..y....",
+            "....yyryyryy....",
+            "...HHHHllHHHH...",
+            "..HHHHHHHHHHHH..",
+            "..HHHHHsssssHH..",
+            "..HHskssssksHH..",
+            "..HHskssssksHH..",
+            "..HHspssssspHH..",
+            "..HHsssrrsssHH..",
+            ".HHHH.ssss.HHHH.",
+            ".HHHppwwwwppHHH.",
+            ".HHHppppppppHHH.",
+            ".HHHppuuuuppHHH.",
+            "..HHppppppppHH..",
+            "...pppppppppp...",
+            "..pppuuuuuuppp..",
+            ".pppppuuuuppppp.",
+            "pwpwpwpwpwpwpwpw",
+            "....ss....ss....",
+            "...rrr....rrr..."
         ],
 
         letter: [
@@ -232,21 +239,24 @@
 
     const player = {
         x: 60,
-        y: GROUND_Y - 42,
-        w: 33,
-        h: 42,
+        y: GROUND_Y - 49,
+        w: 36,
+        h: 49,
         scale: PIXEL,
         vy: 0,
         gravity: 0.68,
         baseJump: -11.6,
         superJump: -14.2,
         big: false,
-        grounded: true
+        grounded: true,
+        trick: null,   // ollie | kickflip | shuvit (só enquanto está no ar)
+        air: 0,        // frames desde que saiu do chão
+        airTotal: 34   // duração estimada do pulo, pra sincronizar a manobra
     };
 
     const grazi = {
         x: W - 95,
-        y: GROUND_Y - 36,
+        y: GROUND_Y - GRAZI_H,
         barsLift: 0
     };
 
@@ -416,8 +426,8 @@
         player.big = isBig;
         player.scale = isBig ? 4.2 : PIXEL;
 
-        player.w = Math.round(11 * player.scale);
-        player.h = Math.round(14 * player.scale);
+        player.w = Math.round(PW * player.scale);
+        player.h = Math.round((BODY_ROWS + BOARD_UNITS) * player.scale);
 
         player.y = bottom - player.h;
     }
@@ -443,10 +453,12 @@
         player.y = GROUND_Y - player.h;
         player.vy = 0;
         player.grounded = true;
+        player.trick = null;
+        player.air = 0;
 
         prison.x = W + 140;
         grazi.x = prison.x + 24;
-        grazi.y = GROUND_Y - 36;
+        grazi.y = GROUND_Y - GRAZI_H;
         grazi.barsLift = 0;
 
         state = "intro";
@@ -483,6 +495,18 @@
             player.vy = player.big ? player.superJump : player.baseJump;
             player.grounded = false;
             spawnSparks(player.x + player.w / 2, GROUND_Y, "#8d99ae", 4);
+
+            // sorteia a manobra do pulo
+            const r = Math.random();
+            player.trick = r < 0.4 ? "ollie" : (r < 0.7 ? "kickflip" : "shuvit");
+            player.air = 0;
+            player.airTotal = Math.max(20, (2 * Math.abs(player.vy)) / player.gravity);
+
+            if (player.trick === "kickflip") {
+                addPopup("KICKFLIP!", player.x - 6, player.y - 8, "#28d7e5");
+            } else if (player.trick === "shuvit") {
+                addPopup("SHUV-IT!", player.x - 6, player.y - 8, "#ff85a1");
+            }
         }
     }
 
@@ -494,7 +518,7 @@
             enemies.push({
                 x: W + 20,
                 y: GROUND_Y - 36,
-                w: 27,
+                w: 33,
                 h: 36
             });
         }
@@ -521,7 +545,7 @@
         kissHearts = [];
 
         player.y = GROUND_Y - player.h;
-        grazi.y = GROUND_Y - 36;
+        grazi.y = GROUND_Y - GRAZI_H;
         player.x = prison.x - player.w - 4;
         grazi.x = prison.x - 16;
     }
@@ -664,10 +688,19 @@
         player.vy += player.gravity;
         player.y += player.vy;
 
+        if (!player.grounded) player.air++;
+
         if (player.y >= GROUND_Y - player.h) {
+            if (!player.grounded) {
+                // aterrissagem
+                spawnSparks(player.x + player.w / 2, GROUND_Y, "#8d99ae", 5);
+            }
+
             player.y = GROUND_Y - player.h;
             player.vy = 0;
             player.grounded = true;
+            player.trick = null;
+            player.air = 0;
         }
 
         for (let i = enemies.length - 1; i >= 0; i--) {
@@ -676,8 +709,8 @@
             e.x -= speed;
 
             const hit =
-                player.x < e.x + e.w - 4 &&
-                player.x + player.w > e.x + 4 &&
+                player.x + 5 < e.x + e.w - 4 &&
+                player.x + player.w - 5 > e.x + 4 &&
                 player.y < e.y + e.h &&
                 player.y + player.h > e.y + 4;
 
@@ -833,7 +866,7 @@
         const hop = Math.abs(Math.sin(phaseTimer * 0.16)) * 6;
 
         player.y = GROUND_Y - player.h - hop;
-        grazi.y = GROUND_Y - 36 - hop;
+        grazi.y = GROUND_Y - GRAZI_H - hop;
 
         if (phaseTimer % 10 === 0) {
             kissHearts.push({
@@ -860,7 +893,7 @@
 
         if (phaseTimer <= 0) {
             player.y = GROUND_Y - player.h;
-            grazi.y = GROUND_Y - 36;
+            grazi.y = GROUND_Y - GRAZI_H;
             state = "won";
 
             // confete de coraçõezinhos
@@ -1030,6 +1063,110 @@
         ctx.textAlign = "left";
     }
 
+    // Prancha desenhada por código: gira/vira nas manobras (sx = giro horizontal, sy = giro no eixo longo)
+    function drawBoard(cx, cy, s, angle, sx, sy) {
+        const half = 6.5 * s;
+
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(angle);
+        ctx.scale(sx, sy);
+
+        // rodas e trucks (ficam embaixo; no kickflip passam por cima)
+        const wr = 0.7 * s;
+        const wy = 1.2 * s;
+        const spin = scroll * 0.35;
+
+        [-half + 2.4 * s, half - 2.4 * s].forEach((wx) => {
+            ctx.fillStyle = "#8d99ae";
+            ctx.fillRect(wx - 0.45 * s, 0.4 * s, 0.9 * s, 0.6 * s);
+
+            ctx.fillStyle = "#f4f4f8";
+            ctx.beginPath();
+            ctx.arc(wx, wy, wr, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = "#ff4b6e";
+            ctx.beginPath();
+            ctx.arc(wx + Math.cos(spin) * wr * 0.4, wy + Math.sin(spin) * wr * 0.4, wr * 0.3, 0, Math.PI * 2);
+            ctx.fill();
+        });
+
+        // deck com as pontas levantadas
+        ctx.fillStyle = "#28d7e5";
+        ctx.beginPath();
+        ctx.moveTo(-half - s, -1.1 * s);
+        ctx.lineTo(-half + 1.4 * s, -0.5 * s);
+        ctx.lineTo(half - 1.4 * s, -0.5 * s);
+        ctx.lineTo(half + s, -1.1 * s);
+        ctx.lineTo(half + s, -0.1 * s);
+        ctx.lineTo(half - 1.4 * s, 0.5 * s);
+        ctx.lineTo(-half + 1.4 * s, 0.5 * s);
+        ctx.lineTo(-half - s, -0.1 * s);
+        ctx.closePath();
+        ctx.fill();
+
+        // lixa (grip) em cima e detalhe amarelo embaixo
+        ctx.fillStyle = "#14141c";
+        ctx.fillRect(-half + 1.6 * s, -0.5 * s, 2 * half - 3.2 * s, 0.3 * s);
+        ctx.fillStyle = "#fff0a6";
+        ctx.fillRect(-half + 3 * s, 0.1 * s, 2 * half - 6 * s, 0.25 * s);
+
+        ctx.restore();
+    }
+
+    function drawMurilo() {
+        const s = player.scale;
+        const running = state === "playing" && player.grounded;
+        const stepB = running && Math.floor(frame / 6) % 2 === 1;
+
+        let body = SPRITES.playerA;
+        if (!player.grounded) body = SPRITES.playerJump;
+        else if (stepB) body = SPRITES.playerB;
+
+        let angle = 0;
+        let sx = 1;
+        let sy = 1;
+
+        if (!player.grounded && player.trick) {
+            const t = Math.min(1, player.air / player.airTotal);
+            const tt = Math.min(1, t * 1.15); // termina a volta um pouquinho antes de pousar
+
+            angle = -0.38 * Math.sin(Math.PI * t); // bico da prancha sobe e desce
+
+            if (player.trick === "kickflip") {
+                sy = Math.cos(Math.PI * 2 * tt);
+                angle *= 0.5;
+            } else if (player.trick === "shuvit") {
+                sx = Math.cos(Math.PI * 2 * tt);
+                angle *= 0.4;
+            }
+        } else if (running) {
+            angle = Math.sin(frame * 0.35) * 0.015; // balanço leve andando
+        }
+
+        if (Math.abs(sx) < 0.1) sx = sx < 0 ? -0.1 : 0.1;
+        if (Math.abs(sy) < 0.1) sy = sy < 0 ? -0.1 : 0.1;
+
+        const render = () => {
+            drawSprite(body, player.x, player.y + (stepB ? 1 : 0), s);
+            drawBoard(
+                player.x + player.w / 2,
+                player.y + BODY_ROWS * s + 0.5 * s,
+                s, angle, sx, sy
+            );
+        };
+
+        if (kfcTimer > 0 && frame % 6 < 3) {
+            ctx.save();
+            ctx.globalAlpha = 0.65;
+            render();
+            ctx.restore();
+        } else {
+            render();
+        }
+    }
+
     function draw() {
         ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
         ctx.imageSmoothingEnabled = false;
@@ -1046,18 +1183,18 @@
             drawPrison();
 
             const bob = state === "freeing" || state === "kissing" ? 0 : Math.sin(tick * 0.07) * 1.5;
-            shadowAt(grazi.x + 15, 30);
-            drawSprite(SPRITES.grazi, grazi.x, grazi.y + bob, PIXEL);
+            shadowAt(grazi.x + 16, 34);
+            drawSprite(SPRITES.grazi, grazi.x, grazi.y + bob, GRAZI_SCALE);
 
             if (state === "playing" || state === "freeing") {
-                glowText("♥", grazi.x + 15, grazi.y - 8 + Math.sin(tick * 0.1) * 3, "#ff4b6e", 20, "center", 8);
+                glowText("♥", grazi.x + 16, grazi.y - 8 + Math.sin(tick * 0.1) * 3, "#ff4b6e", 20, "center", 8);
             }
         }
 
         items.forEach(drawItem);
 
         enemies.forEach((e) => {
-            shadowAt(e.x + e.w / 2, 30);
+            shadowAt(e.x + e.w / 2, 34);
             const bob = Math.abs(Math.sin(tick * 0.18 + e.x * 0.05)) * 2;
             drawSprite(SPRITES.mason, e.x, e.y - bob, PIXEL);
         });
@@ -1065,20 +1202,7 @@
         // Murilo
         shadowAt(player.x + player.w / 2, player.w, GROUND_Y - (player.y + player.h));
 
-        let pSprite = SPRITES.playerA;
-        if (!player.grounded) pSprite = SPRITES.playerJump;
-        else if (state === "playing" && Math.floor(frame / 6) % 2 === 1) pSprite = SPRITES.playerB;
-
-        const rideBob = state === "playing" && player.grounded && Math.floor(frame / 6) % 2 === 1 ? 1 : 0;
-
-        if (kfcTimer > 0 && frame % 6 < 3) {
-            ctx.save();
-            ctx.globalAlpha = 0.65;
-            drawSprite(pSprite, player.x, player.y + rideBob, player.scale);
-            ctx.restore();
-        } else {
-            drawSprite(pSprite, player.x, player.y + rideBob, player.scale);
-        }
+        drawMurilo();
 
         // rastro de faíscas quando em turbo
         if (kfcTimer > 0 && state === "playing" && frame % 3 === 0) {
@@ -1097,7 +1221,7 @@
         if (state === "kissing") {
             const midX = (player.x + player.w + grazi.x) / 2;
 
-            glowText("*mwahh*", midX, GROUND_Y - 56, "#ff85a1", 20, "center", 8);
+            glowText("*mwa*", midX, GROUND_Y - 56, "#ff85a1", 20, "center", 8);
 
             kissHearts.forEach((h) => {
                 ctx.save();
