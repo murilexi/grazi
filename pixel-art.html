@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <title>Editor de Sprites (PALETTE)</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 20px;
+      font-family: monospace;
+      background: #14141c;
+      color: #f4f4f8;
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+    .paleta {
+      display: grid;
+      grid-template-columns: repeat(6, 44px);
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+    .cor-btn {
+      height: 36px;
+      border: 2px solid #3f3f46;
+      border-radius: 4px;
+      cursor: pointer;
+      font-weight: bold;
+      font-size: 13px;
+      text-shadow: 0 1px 2px #000, 0 0 3px #000;
+      color: #fff;
+    }
+    .cor-btn.ativa {
+      border-color: #ffd166;
+      transform: scale(1.06);
+    }
+    canvas {
+      image-rendering: pixelated;
+      border: 2px solid #52525b;
+      cursor: crosshair;
+      touch-action: none;
+      background-image:
+        linear-gradient(45deg, #22222e 25%, transparent 25%),
+        linear-gradient(-45deg, #22222e 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #22222e 75%),
+        linear-gradient(-45deg, transparent 75%, #22222e 75%);
+      background-size: 16px 16px;
+      background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+    }
+    .controles {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+      align-items: center;
+    }
+    input[type="number"], button {
+      background: #24242c;
+      color: #f4f4f8;
+      border: 1px solid #52525b;
+      padding: 6px 10px;
+      font-family: monospace;
+      cursor: pointer;
+    }
+    input[type="number"] { width: 64px; cursor: text; }
+    textarea {
+      width: 100%;
+      min-height: 280px;
+      background: #0d0d14;
+      color: #ffd166;
+      border: 1px solid #52525b;
+      padding: 10px;
+      font-family: monospace;
+      font-size: 14px;
+      line-height: 1.4;
+    }
+    .preview-box {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-top: 12px;
+    }
+    #preview {
+      width: 48px;
+      height: auto;
+    }
+  </style>
+</head>
+<body>
+  <div>
+    <div class="controles">
+      <label>L: <input id="largura" type="number" min="1" max="64" value="12" /></label>
+      <label>A: <input id="altura" type="number" min="1" max="64" value="14" /></label>
+      <button id="redimensionar">Aplicar tamanho</button>
+      <button id="limpar">Limpar</button>
+    </div>
+
+    <div class="paleta" id="paleta"></div>
+
+    <canvas id="editor"></canvas>
+
+    <div class="preview-box">
+      <span>Tamanho real (escala do jogo):</span>
+      <canvas id="preview"></canvas>
+    </div>
+  </div>
+
+  <div>
+    <div class="controles">
+      <button id="importar">Carregar do texto</button>
+      <button id="copiar">Copiar array</button>
+    </div>
+    <textarea id="saida" spellcheck="false"></textarea>
+    <p>Botão esquerdo pinta com a letra selecionada; botão direito apaga (<code>.</code>).</p>
+  </div>
+
+  <script>
+    const PALETTE = {
+      k: "#14141c", w: "#f4f4f8", s: "#d9a273", d: "#b57c46",
+      h: "#1c1614", c: "#24242c", g: "#3a4f41", r: "#ff4b6e",
+      y: "#ffd166", o: "#f77f00", b: "#8d99ae", p: "#ff85a1",
+      n: "#171d2a", a: "#626a73", t: "#28d7e5", q: "#fff0a6",
+      v: "#ff5d73", m: "#754c24", j: "#34527a", l: "#5a3a26",
+      f: "#2a2a44", x: "#07070b", i: "#b8860b", H: "#2e1d1c",
+      z: "#3a2616", u: "#d9647f", e: "#8a5ccf", B: "#4f7fe0",
+      W: "#cdb8f0", J: "#3d5a8a", S: "#e8b890", P: "#d8a2d6",
+      Q: "#b27bb0", L: "#4a2f2a", R: "#c4566a", V: "#8e6bb3",
+      Y: "#6f4f94"
+    };
+
+    const ZOOM = 28;
+    const VAZIO = ".";
+    let cols = 12;
+    let rows = 14;
+    let letraAtiva = "e";
+    let grade = Array.from({ length: rows }, () => Array(cols).fill(VAZIO));
+
+    const editor = document.getElementById("editor");
+    const ectx = editor.getContext("2d");
+    const preview = document.getElementById("preview");
+    const pctx = preview.getContext("2d");
+    const saida = document.getElementById("saida");
+    const paletaEl = document.getElementById("paleta");
+
+    function montarPaleta() {
+      const opcoes = [[VAZIO, "transparent"], ...Object.entries(PALETTE)];
+      opcoes.forEach(([letra, cor]) => {
+        const btn = document.createElement("button");
+        btn.className = "cor-btn" + (letra === letraAtiva ? " ativa" : "");
+        btn.textContent = letra;
+        btn.title = letra === VAZIO ? "Transparente (.)" : `${letra}: ${cor}`;
+        btn.style.background = cor === "transparent" ? "#27272a" : cor;
+        btn.addEventListener("click", () => {
+          letraAtiva = letra;
+          document.querySelectorAll(".cor-btn").forEach((b) => b.classList.remove("ativa"));
+          btn.classList.add("ativa");
+        });
+        paletaEl.appendChild(btn);
+      });
+    }
+
+    function renderizar() {
+      editor.width = cols * ZOOM;
+      editor.height = rows * ZOOM;
+      ectx.clearRect(0, 0, editor.width, editor.height);
+
+      preview.width = cols;
+      preview.height = rows;
+      preview.style.width = `${cols * 3}px`;
+      pctx.clearRect(0, 0, cols, rows);
+
+      for (let y = 0; y < rows; y++) {
+        for (let x = 0; x < cols; x++) {
+          const ch = grade[y][x];
+          const cor = PALETTE[ch];
+          if (cor) {
+            ectx.fillStyle = cor;
+            ectx.fillRect(x * ZOOM, y * ZOOM, ZOOM, ZOOM);
+            pctx.fillStyle = cor;
+            pctx.fillRect(x, y, 1, 1);
+          }
+          ectx.strokeStyle = "rgba(255,255,255,0.12)";
+          ectx.strokeRect(x * ZOOM, y * ZOOM, ZOOM, ZOOM);
+        }
+      }
+
+      saida.value = "[\n" + grade.map((linha) => `    "${linha.join("")}"`).join(",\n") + "\n]";
+    }
+
+    let pintando = false;
+    let apagando = false;
+
+    function aplicarPixel(e) {
+      const rect = editor.getBoundingClientRect();
+      const x = Math.floor((e.clientX - rect.left) / ZOOM);
+      const y = Math.floor((e.clientY - rect.top) / ZOOM);
+      if (x < 0 || y < 0 || x >= cols || y >= rows) return;
+      grade[y][x] = apagando ? VAZIO : letraAtiva;
+      renderizar();
+    }
+
+    editor.addEventListener("contextmenu", (e) => e.preventDefault());
+    editor.addEventListener("pointerdown", (e) => {
+      pintando = true;
+      apagando = e.button === 2;
+      aplicarPixel(e);
+    });
+    editor.addEventListener("pointermove", (e) => {
+      if (pintando) aplicarPixel(e);
+    });
+    window.addEventListener("pointerup", () => {
+      pintando = false;
+      apagando = false;
+    });
+
+    document.getElementById("importar").addEventListener("click", () => {
+      const linhas = [...saida.value.matchAll(/["'`]([^"'`\r\n]+)["'`]/g)].map((m) => m[1]);
+      if (!linhas.length) return;
+      rows = linhas.length;
+      cols = Math.max(...linhas.map((l) => l.length));
+      document.getElementById("largura").value = cols;
+      document.getElementById("altura").value = rows;
+      grade = linhas.map((l) => l.padEnd(cols, VAZIO).split(""));
+      renderizar();
+    });
+
+    document.getElementById("redimensionar").addEventListener("click", () => {
+      const novaL = Math.max(1, Math.min(64, Number(document.getElementById("largura").value) || cols));
+      const novaA = Math.max(1, Math.min(64, Number(document.getElementById("altura").value) || rows));
+      grade = Array.from({ length: novaA }, (_, y) =>
+        Array.from({ length: novaL }, (_, x) => grade[y]?.[x] ?? VAZIO)
+      );
+      cols = novaL;
+      rows = novaA;
+      renderizar();
+    });
+
+    document.getElementById("limpar").addEventListener("click", () => {
+      grade = Array.from({ length: rows }, () => Array(cols).fill(VAZIO));
+      renderizar();
+    });
+
+    document.getElementById("copiar").addEventListener("click", () => {
+      navigator.clipboard?.writeText(saida.value);
+    });
+
+    montarPaleta();
+    renderizar();
+  </script>
+</body>
+</html>

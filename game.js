@@ -214,14 +214,14 @@
 
     // Cabeça do Murilo: cachos volumosos, laterais baixas (fade), sobrancelhas, olhos simétricos, bigode e cavanhaque
     const MURILO_HEAD = [
-        "..hhlhhlhh..",
-        ".hhlhhhhlhh.",
-        ".dhhssssshd.",
-        ".dszzsszzsd.",
-        ".dssksskssd.",
-        "..sssddsss..",
-        "..szzRRzzs..",
-        "..WszzzzsW.."
+         "..hhlhhlhh..",
+    ".hhlhhhhlhh.",
+    ".dhhssssshd.",
+    ".dssssssssd.",
+    ".dssxssxssd.",
+    "..ssxssxss..",
+    "..ssssssss..",
+    "..ssssssss.."
     ];
 
     const SPRITES = {
@@ -235,12 +235,12 @@
             "..kkk..kkk.."
         ]),
         playerB: MURILO_HEAD.concat([
-            "..eBeBeBeB..",
-            "seBeBeBeBeB.",
-            ".eBeBeBeBeBs",
-            "..JJJJJJJJ..",
+             "..BBBBBBBB..",
+            "seeeeeeeeee.",
+            ".BBBBBBBBBBs",
+           "..JJJJJJJJ..",
             "...JJ..JJ...",
-            "...kk..kk..."
+             "...kk..kk..."
         ]),
         playerJump: MURILO_HEAD.concat([
             "s" + "eBeBeBeBeB" + "s",
@@ -292,26 +292,26 @@
         // Grazi: sprite 16x20. Cabelo longo ondulado com risca e franja lateral, olhos simétricos,
         // sorrisão com covinhas, brinco prata, colar com pingente de trevo, blusa lilás de manga bufante e coroa.
         grazi: [
-            "....y..yy..y....",
-            "....yyryyryy....",
-            "...HHHHSHHHHH...",
-            "..HHHHHLHHHHHH..",
-            "..HHSSSSSHHHHH..",
-            "..HHSHHSSHHSHH..",
-            "..HHSkSSSSkSHH..",
-            "..HHSkSSSSkSHH..",
-            "..HHSpRwwRpSHH..",
-            ".HHbHHSSSSHHHHH.",
-            ".HHbHHSSSSHHHHH.",
-            ".HPPPPSSSSPPPPH.",
-            ".HPPQPSbbSPQPPH.",
-            ".HPPPQPPPPQPPPH.",
-            "..HPPPPPPPPPPH..",
-            "...VVVVVVVVVV...",
-            "..VVVVVVVVVVVV..",
-            ".VVVYVVVVVVYVVV.",
-            "....SS....SS....",
-            "...rrr....rrr..."
+ "....y..yy..y....",
+    "....yyyyyyyy....",
+    "...HHHHHHHHHH...",
+    "..HHHHHLHHHlHH..",
+    "..HHSSSSSlSHHH..",
+    "..HHSSSSSSSSHH..",
+    "..HHSkSSSSkSHH..",
+    "..HHSkSSSSkSHH..",
+    "..HHSSSSSSSSHH..",
+    ".HHbHHSSSSHHbHH.",
+    ".HHbHHSSSSHHbHH.",
+    ".HPPPPSSSSPPPPH.",
+    ".HPPQPSbbSPQPPH.",
+    ".HPPPQPPPPQPPPH.",
+    "..HPPPPPPPPPPH..",
+    "...VVVVVVVVVV...",
+    "..VVVVVVVVVVVV..",
+    ".VVVYVVVVVVYVVV.",
+    "....SS....SS....",
+    "...rrr....vvv..."
         ],
 
         letter: [
