@@ -42,8 +42,9 @@
 
     const FONT = "'VT323', monospace";
     const PIXEL = 3;
-    const PW = 12;            // largura do corpo do Murilo (em pixels do sprite)
-    const BODY_ROWS = 14;     // altura do corpo (sem a prancha)
+    const MURILO_SCALE = 2;   // 20 linhas x 2px = 40px, mesma altura visual da Grazi
+    const PW = 16;            // largura do sprite do Murilo (16 colunas)
+    const BODY_ROWS = 20;     // altura do sprite do Murilo (20 linhas)
     const BOARD_UNITS = 2.4;  // altura extra da prancha + rodas
     const GRAZI_SCALE = 2;    // a Grazi usa pixels menores (mais detalhe)
     const GRAZI_H = 40;       // 20 linhas x 2px
@@ -421,7 +422,7 @@
         y: GROUND_Y - 49,
         w: 36,
         h: 49,
-        scale: PIXEL,
+        scale: MURILO_SCALE,
         vy: 0,
         gravity: DIFF.gravity,
         baseJump: DIFF.jump,
@@ -603,7 +604,7 @@
         const bottom = player.y + player.h;
 
         player.big = isBig;
-        player.scale = isBig ? 4.2 : PIXEL;
+        player.scale = isBig ? 4.2 : MURILO_SCALE;
 
         player.w = Math.round(PW * player.scale);
         player.h = Math.round((BODY_ROWS + BOARD_UNITS) * player.scale);
