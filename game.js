@@ -214,7 +214,7 @@
 
     // Cabeça do Murilo: cachos volumosos, laterais baixas (fade), sobrancelhas, olhos simétricos, bigode e cavanhaque
     const MURILO_HEAD = [
-    "...hhlhhl........",
+     "...hhlhhl........",
     "..zlhhlhhz.......",
     ".zhhlhhlhhz......",
     "zzhlhhhhlhhz.....",
@@ -229,31 +229,41 @@
     const SPRITES = {
         // Murilo: camiseta roxa listrada de gola + jeans. A prancha é desenhada à parte pra poder fazer manobras.
         playerA: MURILO_HEAD.concat([
-            "..eeexxeee..",
-    ".BBBBBBBBBB.",
-    "sBBBBBBBBBB.",
-    "Seeeeeeeee..",
-    "s.JJJJJJJJ..",
-    "..JJJJJJJJ..",
-    "..JJJ..JJJ..",
-    "..kkk..kkk.."
+           "................",
+        "..eeexxeee......",
+        ".BBBBBBBBBB.....",
+        "sBBBBBBBBBB.....",
+        "Seeeeeeeee......",
+        "s.JJJJJJJJ......",
+        "..JJJJJJJJ......",
+        "..JJJ..JJJ......",
+        "..kkk..kkk......",
+        "................"
 
         ]),
         playerB: MURILO_HEAD.concat([
-               "..BBBxxBBB..",
-    "seeeeeeeeee.",
-    ".BBBBBBBBBBs",
-    "..JJJJJJJJ..",
-    "...JJ..JJ...",
-    "...kk..kk..."
+               "................",
+        "..BBBxxBBB......",
+        "seeeeeeeeee.....",
+        ".BBBBBBBBBBs....",
+        "..JJJJJJJJ......",
+        "...JJ..JJ.......",
+        "...kk..kk.......",
+        "................",
+        "................",
+        "................"
         ]),
         playerJump: MURILO_HEAD.concat([
-           "s" + "eBeBeBeBeB" + "s",
-    "..eBeBeBeB..",
-    "...eBeBeB...",
-    "..JJJJJJJJ..",
-    ".JJJ....JJJ.",
-    ".kkk....kkk."
+            "................",
+        "s" + "eBeBeBeBeB" + "s" + ".....",
+        "..eBeBeBeB......",
+        "...eBeBeB.......",
+        "..JJJJJJJJ......",
+        ".JJJ....JJJ.....",
+        ".kkk....kkk.....",
+        "................",
+        "................",
+        "................"
         ]),
 
         // Maçons: capuz sombrio com olhos brilhando, emblema dourado, corda na cintura e luvas brancas.
