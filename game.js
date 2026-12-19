@@ -214,36 +214,38 @@
 
     // Cabeça do Murilo: cachos volumosos, laterais baixas (fade), sobrancelhas, olhos simétricos, bigode e cavanhaque
     const MURILO_HEAD = [
-       ".zhhlhhlhhz.",
-    "zzhlhhhhlhhz",
-    ".dhhssssshd.",
-    ".dssssssssd.",
-    ".bssxssxssd.",
-    "..ssxssxss..",
-    "..ssssssss..",
-    "..ssssssss.."
+    "...hhlhhl........",
+    "..zlhhlhhz.......",
+    ".zhhlhhlhhz......",
+    "zzhlhhhhlhhz.....",
+    ".dhhssssshd......",
+    ".dssssssssd......",
+    ".bssxssxssd......",
+    "..ssxssxss.......",
+    "..ssssssss.......",
+    "..ssssssss......."
     ];
 
     const SPRITES = {
         // Murilo: camiseta roxa listrada de gola + jeans. A prancha é desenhada à parte pra poder fazer manobras.
         playerA: MURILO_HEAD.concat([
-          "..eeexxeee..",
+           "..eeexxeee..",
     ".BBBBBBBBBB.",
-    "s...........",
-    "eeeeeeeeee..",
-    "s...........",
+    "sBBBBBBBBBB.",
+    "Seeeeeeeee..",
+    "s.JJJJJJJJ..",
     "..JJJJJJJJ..",
     "..JJJ..JJJ..",
     "..kkk..kkk.."
 
         ]),
         playerB: MURILO_HEAD.concat([
-             "..BBBBBBBB..",
-            "seeeeeeeeee.",
-            ".BBBBBBBBBBs",
-           "..JJJJJJJJ..",
-            "...JJ..JJ...",
-             "...kk..kk..."
+              "..BBBxxBBB..",
+    "seeeeeeeeee.",
+    ".BBBBBBBBBBs",
+    "..JJJJJJJJ..",
+    "...JJ..JJ...",
+    "...kk..kk..."
         ]),
         playerJump: MURILO_HEAD.concat([
             "s" + "eBeBeBeBeB" + "s",
