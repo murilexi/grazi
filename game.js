@@ -229,7 +229,7 @@
     const SPRITES = {
         // Murilo: camiseta roxa listrada de gola + jeans. A prancha é desenhada à parte pra poder fazer manobras.
         playerA: MURILO_HEAD.concat([
-           "..eeexxeee..",
+            "..eeexxeee..",
     ".BBBBBBBBBB.",
     "sBBBBBBBBBB.",
     "Seeeeeeeee..",
@@ -240,7 +240,7 @@
 
         ]),
         playerB: MURILO_HEAD.concat([
-              "..BBBxxBBB..",
+               "..BBBxxBBB..",
     "seeeeeeeeee.",
     ".BBBBBBBBBBs",
     "..JJJJJJJJ..",
@@ -248,12 +248,12 @@
     "...kk..kk..."
         ]),
         playerJump: MURILO_HEAD.concat([
-            "s" + "eBeBeBeBeB" + "s",
-            "..eBeBeBeB..",
-            "...eBeBeB...",
-            "..JJJJJJJJ..",
-            ".JJJ....JJJ.",
-            ".kkk....kkk."
+           "s" + "eBeBeBeBeB" + "s",
+    "..eBeBeBeB..",
+    "...eBeBeB...",
+    "..JJJJJJJJ..",
+    ".JJJ....JJJ.",
+    ".kkk....kkk."
         ]),
 
         // Maçons: capuz sombrio com olhos brilhando, emblema dourado, corda na cintura e luvas brancas.
