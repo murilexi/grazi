@@ -308,14 +308,14 @@
         // Grazi: sprite 16x20. Cabelo longo ondulado com risca e franja lateral, olhos simétricos,
         // sorrisão com covinhas, brinco prata, colar com pingente de trevo, blusa lilás de manga bufante e coroa.
         grazi: [
- "....y..yy..y....",
+  "....y..yy..y....",
     "....yyyyyyyy....",
     "...HHHHHHHHHH...",
     "..HHHHHLHHHlHH..",
     "..HHSSSSSlSHHH..",
     "..HHSSSSSSSSHH..",
-    "..HHSkSSSSkSHH..",
-    "..HHSkSSSSkSHH..",
+    "..HHSSxSSxSSHH..",
+    "..HHSSxSSxSSHH..",
     "..HHSSSSSSSSHH..",
     ".HHbHHSSSSHHbHH.",
     ".HHbHHSSSSHHbHH.",
