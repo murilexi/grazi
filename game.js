@@ -214,11 +214,11 @@
 
     // Cabeça do Murilo: cachos volumosos, laterais baixas (fade), sobrancelhas, olhos simétricos, bigode e cavanhaque
     const MURILO_HEAD = [
-         "..hhlhhlhh..",
-    ".hhlhhhhlhh.",
+       ".zhhlhhlhhz.",
+    "zzhlhhhhlhhz",
     ".dhhssssshd.",
     ".dssssssssd.",
-    ".dssxssxssd.",
+    ".bssxssxssd.",
     "..ssxssxss..",
     "..ssssssss..",
     "..ssssssss.."
@@ -227,12 +227,15 @@
     const SPRITES = {
         // Murilo: camiseta roxa listrada de gola + jeans. A prancha é desenhada à parte pra poder fazer manobras.
         playerA: MURILO_HEAD.concat([
-            "..eeeeeeee..",
-            ".BBBBBBBBBB.",
-            "s" + "eeeeeeeeee" + "s",
-            "..JJJJJJJJ..",
-            "..JJJ..JJJ..",
-            "..kkk..kkk.."
+          "..eeexxeee..",
+    ".BBBBBBBBBB.",
+    "s...........",
+    "eeeeeeeeee..",
+    "s...........",
+    "..JJJJJJJJ..",
+    "..JJJ..JJJ..",
+    "..kkk..kkk.."
+]
         ]),
         playerB: MURILO_HEAD.concat([
              "..BBBBBBBB..",
