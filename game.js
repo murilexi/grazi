@@ -48,6 +48,130 @@
     const GRAZI_SCALE = 2;    // a Grazi usa pixels menores (mais detalhe)
     const GRAZI_H = 40;       // 20 linhas x 2px
 
+    // =====================================================
+    //  SONS RETRÔ (WebAudio — tudo gerado por código, sem arquivos)
+    //  Aperte M (ou o botão "♪ som") pra silenciar.
+    // =====================================================
+    const sfx = (() => {
+        let ac = null;
+        let master = null;
+        let noiseBuf = null;
+        let muted = false;
+
+        try { muted = localStorage.getItem("jogoMudo") === "1"; } catch (e) {}
+
+        // Cria/retoma o áudio. Precisa ser chamado dentro de um toque/tecla (regra dos navegadores, principalmente iPhone).
+        function ensure() {
+            if (!ac) {
+                const AC = window.AudioContext || window.webkitAudioContext;
+                if (!AC) return false;
+                ac = new AC();
+                master = ac.createGain();
+                master.gain.value = 0.16; // volume geral (0 a 1)
+                master.connect(ac.destination);
+            }
+            if (ac.state === "suspended") ac.resume().catch(() => {});
+            return true;
+        }
+
+        // Nota: onda quadrada/triângulo/serra, com "slide" opcional de frequência
+        function tone(freq, dur, type = "square", vol = 0.5, slideTo = null, delay = 0) {
+            if (muted || !ensure()) return;
+
+            const t0 = ac.currentTime + delay;
+            const osc = ac.createOscillator();
+            const g = ac.createGain();
+
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, t0);
+            if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
+
+            g.gain.setValueAtTime(0.0001, t0);
+            g.gain.exponentialRampToValueAtTime(vol, t0 + 0.008);
+            g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+
+            osc.connect(g);
+            g.connect(master);
+            osc.start(t0);
+            osc.stop(t0 + dur + 0.03);
+        }
+
+        // Ruído filtrado (batidas, pousos, impactos)
+        function noise(dur, vol = 0.4, delay = 0, freq = 800, q = 0.8) {
+            if (muted || !ensure()) return;
+
+            if (!noiseBuf) {
+                noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+                const data = noiseBuf.getChannelData(0);
+                for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+            }
+
+            const t0 = ac.currentTime + delay;
+            const src = ac.createBufferSource();
+            src.buffer = noiseBuf;
+
+            const filt = ac.createBiquadFilter();
+            filt.type = "bandpass";
+            filt.frequency.value = freq;
+            filt.Q.value = q;
+
+            const g = ac.createGain();
+            g.gain.setValueAtTime(vol, t0);
+            g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+
+            src.connect(filt);
+            filt.connect(g);
+            g.connect(master);
+            src.start(t0);
+            src.stop(t0 + dur + 0.03);
+        }
+
+        function arp(notes, step, dur, type, vol) {
+            notes.forEach((f, i) => tone(f, dur, type, vol, null, i * step));
+        }
+
+        return {
+            unlock: ensure,
+            isMuted: () => muted,
+
+            toggle() {
+                muted = !muted;
+                try { localStorage.setItem("jogoMudo", muted ? "1" : "0"); } catch (e) {}
+                if (!muted) tone(880, 0.07, "square", 0.4); // bipe de confirmação
+                return muted;
+            },
+
+            start()      { arp([392, 523, 659, 784], 0.07, 0.09, "square", 0.45); },
+            jump()       { tone(260, 0.16, "square", 0.42, 640); },
+            trick(n)     { tone(1200, 0.05, "square", 0.28, null, 0.06); tone(n === 1 ? 1600 : 1400, 0.07, "square", 0.28, null, 0.12); },
+            doubleJump() { tone(480, 0.12, "square", 0.42, 1100); tone(720, 0.12, "triangle", 0.4, 1500, 0.07); },
+            land()       { noise(0.06, 0.35, 0, 600, 0.8); tone(140, 0.07, "square", 0.28, 70); },
+            stomp()      { tone(220, 0.1, "square", 0.5, 80); tone(880, 0.07, "square", 0.34, 1320, 0.06); },
+            maracuja()   { arp([523, 659, 784, 1047], 0.06, 0.09, "triangle", 0.6); },
+            kfc()        { tone(180, 0.32, "sawtooth", 0.38, 900); tone(360, 0.32, "square", 0.24, 1400, 0.05); },
+            hurt()       { tone(330, 0.3, "sawtooth", 0.45, 60); noise(0.2, 0.4, 0, 900, 0.6); },
+
+            die() {
+                noise(0.25, 0.45, 0, 700, 0.5);
+                [466, 440, 415, 392, 370, 349].forEach((f, i) => tone(f, 0.14, "triangle", 0.55, f * 0.93, i * 0.11));
+                tone(110, 0.5, "sawtooth", 0.35, 45, 0.5);
+            },
+
+            free()       { noise(0.35, 0.3, 0, 2400, 2); tone(1000, 0.25, "triangle", 0.4, 300); tone(1500, 0.1, "square", 0.2, null, 0.05); },
+            letter()     { arp([784, 988, 1175], 0.12, 0.22, "triangle", 0.5); },
+            kiss()       { tone(700, 0.08, "triangle", 0.5, 1300); tone(1300, 0.1, "triangle", 0.45, 900, 0.1); },
+            heart()      { tone(1568 + Math.random() * 400, 0.07, "triangle", 0.28); },
+            milestone()  { tone(988, 0.07, "square", 0.28); tone(1319, 0.12, "square", 0.28, null, 0.08); },
+
+            win() {
+                arp([523, 659, 784, 1047], 0.12, 0.13, "square", 0.42);
+                tone(1047, 0.5, "square", 0.45, null, 0.5);
+                tone(784, 0.5, "triangle", 0.4, null, 0.5);
+                tone(523, 0.5, "triangle", 0.45, null, 0.5);
+            }
+        };
+    })();
+
     const PALETTE = {
         k: "#14141c",
         w: "#f4f4f8",
@@ -81,19 +205,23 @@
         J: "#3d5a8a", // calça jeans
         S: "#e8b890", // pele da Grazi
         P: "#d8a2d6", // blusa lilás
-        Q: "#b27bb0"  // sombra da blusa
+        Q: "#b27bb0", // sombra da blusa
+        L: "#4a2f2a", // brilho do cabelo da Grazi
+        R: "#c4566a", // batom
+        V: "#8e6bb3", // saia lilás
+        Y: "#6f4f94"  // dobras da saia
     };
 
-    // Cabeça + pescoço do Murilo: cabelo cacheado volumoso, cavanhaque, bigode fino
+    // Cabeça do Murilo: cachos volumosos, laterais baixas (fade), sobrancelhas, olhos simétricos, bigode e cavanhaque
     const MURILO_HEAD = [
-        ".hh.hlhh.hh.",
-        "hhhhhlhhhhhh",
-        "hhlhhhhhlhhh",
-        "hhhssssssshh",
-        ".hssksssksh.",
-        "..ssssssss..",
-        "...sszzss...",
-        "...WssssW..."
+        "..hhlhhlhh..",
+        ".hhlhhhhlhh.",
+        ".dhhssssshd.",
+        ".dszzsszzsd.",
+        ".dssksskssd.",
+        "..sssddsss..",
+        "..szzRRzzs..",
+        "..WszzzzsW.."
     ];
 
     const SPRITES = {
@@ -161,28 +289,28 @@
             ".kkkkkk."
         ],
 
-        // Grazi: sprite 16x20. Cabelo longo ondulado com risca no meio, sorrisão,
-        // brinco, colar com pingente, blusa lilás de manga bufante e coroa de princesa.
+        // Grazi: sprite 16x20. Cabelo longo ondulado com risca e franja lateral, olhos simétricos,
+        // sorrisão com covinhas, brinco prata, colar com pingente de trevo, blusa lilás de manga bufante e coroa.
         grazi: [
             "....y..yy..y....",
             "....yyryyryy....",
-            "...HHHHllHHHH...",
-            "..HHHHHHHHHHHH..",
-            "..HHHHHsssssHH..",
-            "..HHskssssksHH..",
-            "..HHskssssksHH..",
-            "..HHspssssspHH..",
-            "..HHsssrrsssHH..",
-            ".HHHH.ssss.HHHH.",
-            ".HHHppwwwwppHHH.",
-            ".HHHppppppppHHH.",
-            ".HHHppuuuuppHHH.",
-            "..HHppppppppHH..",
-            "...pppppppppp...",
-            "..pppuuuuuuppp..",
-            ".pppppuuuuppppp.",
-            "pwpwpwpwpwpwpwpw",
-            "....ss....ss....",
+            "...HHHHSHHHHH...",
+            "..HHHHHLHHHHHH..",
+            "..HHSSSSSHHHHH..",
+            "..HHSHHSSHHSHH..",
+            "..HHSkSSSSkSHH..",
+            "..HHSkSSSSkSHH..",
+            "..HHSpRwwRpSHH..",
+            ".HHbHHSSSSHHHHH.",
+            ".HHbHHSSSSHHHHH.",
+            ".HPPPPSSSSPPPPH.",
+            ".HPPQPSbbSPQPPH.",
+            ".HPPPQPPPPQPPPH.",
+            "..HPPPPPPPPPPH..",
+            "...VVVVVVVVVV...",
+            "..VVVVVVVVVVVV..",
+            ".VVVYVVVVVVYVVV.",
+            "....SS....SS....",
             "...rrr....rrr..."
         ],
 
@@ -268,6 +396,7 @@
     let lives = DIFF.lives;
     let hurtTimer = 0;
     let maracujaTimer = 0;  // frames restantes do pulo duplo
+    let lastMilestone = 0;  // último múltiplo de 100 pontos que tocou som
     let popups = [];
     let kissHearts = [];
     let sparks = [];
@@ -481,6 +610,7 @@
         hurtTimer = 0;
         maracujaTimer = 0;
         player.doubleUsed = false;
+        lastMilestone = 0;
         enemies = [];
         items = [];
         popups = [];
@@ -505,10 +635,19 @@
     }
 
     function die() {
+        sfx.die();
         state = "gameover";
         shake = 14;
         spawnSparks(player.x + player.w / 2, player.y + player.h / 2, "#ff4b6e", 22);
         spawnSparks(player.x + player.w / 2, player.y + player.h / 2, "#ffd166", 10);
+    }
+
+    function checkMilestone() {
+        const ms = Math.floor(score / 100);
+        if (ms > lastMilestone) {
+            lastMilestone = ms;
+            if (score < GOAL_SCORE) sfx.milestone();
+        }
     }
 
     function addPopup(text, x, y, color = "#fff") {
@@ -516,6 +655,7 @@
     }
 
     function startPlayingFromIntro() {
+        sfx.start();
         state = "playing";
     }
 
@@ -533,6 +673,7 @@
         if (state === "playing" && player.grounded) {
             player.vy = player.baseJump;
             player.grounded = false;
+            sfx.jump();
             spawnSparks(player.x + player.w / 2, GROUND_Y, "#8d99ae", 4);
 
             // sorteia a manobra do pulo
@@ -543,8 +684,10 @@
 
             if (player.trick === "kickflip") {
                 addPopup("KICKFLIP!", player.x - 6, player.y - 8, "#28d7e5");
+                sfx.trick(1);
             } else if (player.trick === "shuvit") {
                 addPopup("SHUV-IT!", player.x - 6, player.y - 8, "#ff85a1");
+                sfx.trick(2);
             }
         } else if (state === "playing" && maracujaTimer > 0 && !player.doubleUsed) {
             // PULO DUPLO (efeito do maracujá): impulso extra no ar
@@ -555,6 +698,7 @@
             player.trick = Math.random() > 0.5 ? "kickflip" : "shuvit";
             spawnSparks(player.x + player.w / 2, player.y + player.h, "#ffd166", 10);
             addPopup("PULO DUPLO!", player.x - 10, player.y - 8, "#ffd166");
+            sfx.doubleJump();
         }
     }
 
@@ -596,6 +740,7 @@
 
         waitingLetterClose = false;
         state = "kissing";
+        sfx.kiss();
         phaseTimer = 130;
         kissHearts = [];
 
@@ -607,6 +752,7 @@
 
     function openLetterStep() {
         state = "letter";
+        sfx.letter();
         waitingLetterClose = true;
         letterOpenedAt = Date.now();
 
@@ -726,6 +872,7 @@
                     player.grounded = true;
 
                     state = "freeing";
+                    sfx.free();
                     phaseTimer = 55;
 
                     addPopup(
@@ -749,6 +896,7 @@
             if (!player.grounded) {
                 // aterrissagem
                 spawnSparks(player.x + player.w / 2, GROUND_Y, "#8d99ae", 5);
+                if (player.air > 6) sfx.land();
             }
 
             player.y = GROUND_Y - player.h;
@@ -788,6 +936,7 @@
 
                     spawnSparks(e.x + e.w / 2, e.y + e.h / 2, "#ffd166", 12);
                     addPopup("+50", e.x, e.y - 10, "#ffd166");
+                    sfx.stomp();
                     continue;
 
                 } else if (hurtTimer > 0) {
@@ -804,6 +953,7 @@
 
                     enemies.splice(i, 1);
                     hurtTimer = DIFF.invuln;
+                    sfx.hurt();
                     shake = 8;
                     spawnSparks(player.x + player.w / 2, player.y + player.h / 2, "#ff4b6e", 14);
                     addPopup("AI! -1 ♥", player.x, player.y - 12, "#ff4b6e");
@@ -832,6 +982,7 @@
 
                 if (it.type === "maracuja") {
                     maracujaTimer = DIFF.maracujaTime;
+                    sfx.maracuja();
                     player.doubleUsed = false;
 
                     if (score < GOAL_SCORE) {
@@ -848,6 +999,7 @@
 
                 } else {
                     kfcTimer = 240;
+                    sfx.kfc();
 
                     if (score < GOAL_SCORE) {
                         score = Math.min(GOAL_SCORE, score + 100);
@@ -926,6 +1078,7 @@
         grazi.y = GROUND_Y - GRAZI_H - hop;
 
         if (phaseTimer % 10 === 0) {
+            if (phaseTimer % 20 === 0) sfx.heart();
             kissHearts.push({
                 x: centerX + (Math.random() * 24 - 12),
                 y: GROUND_Y - 48,
@@ -952,6 +1105,7 @@
             player.y = GROUND_Y - player.h;
             grazi.y = GROUND_Y - GRAZI_H;
             state = "won";
+            sfx.win();
 
             // confete de coraçõezinhos
             for (let i = 0; i < 4; i++) {
@@ -1343,7 +1497,7 @@
         tick++;
 
         if (state === "intro") updateIntro();
-        else if (state === "playing") updatePlaying();
+        else if (state === "playing") { updatePlaying(); checkMilestone(); }
         else if (state === "freeing") updateFreeing();
         else if (state === "kissing") updateKissing();
         else curSpeed = 0;
@@ -1389,11 +1543,19 @@
 
     canvas.addEventListener("pointerdown", (e) => {
         e.preventDefault();
+        sfx.unlock();
         jump();
     });
 
     window.addEventListener("keydown", (e) => {
         if (modal.style.display !== "flex") return;
+
+        sfx.unlock();
+
+        if (e.code === "KeyM") {
+            sfx.toggle();
+            refreshMuteBtn();
+        }
 
         if (e.code === "Space" || e.code === "ArrowUp" || e.code === "KeyW") {
             e.preventDefault();
@@ -1404,6 +1566,31 @@
             closeGame();
         }
     });
+
+    // ---------- botão de som (mudo) ----------
+    const muteBtn = document.createElement("button");
+    muteBtn.type = "button";
+    muteBtn.id = "muteGameBtn";
+
+    function refreshMuteBtn() {
+        muteBtn.textContent = sfx.isMuted() ? "♪ mudo" : "♪ som";
+    }
+
+    muteBtn.addEventListener("click", () => {
+        sfx.unlock();
+        sfx.toggle();
+        refreshMuteBtn();
+    });
+
+    refreshMuteBtn();
+
+    if (closeBtn && closeBtn.parentNode) {
+        const grupo = document.createElement("div");
+        grupo.style.cssText = "display:flex; gap:8px; align-items:center;";
+        closeBtn.parentNode.insertBefore(grupo, closeBtn);
+        grupo.appendChild(muteBtn);
+        grupo.appendChild(closeBtn);
+    }
 
     closeBtn.addEventListener("click", closeGame);
 })();
