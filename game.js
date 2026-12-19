@@ -235,7 +235,7 @@
     "..JJJJJJJJ..",
     "..JJJ..JJJ..",
     "..kkk..kkk.."
-]
+
         ]),
         playerB: MURILO_HEAD.concat([
              "..BBBBBBBB..",
